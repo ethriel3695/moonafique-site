@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { homepageModes } from "../.storybook/modes";
 import { WhatnotShop } from "./whatnot-shop";
 import { Homepage } from "@/components/homepage";
 import { SiteHeader } from "@/components/siteHeader";
@@ -91,15 +92,6 @@ const meta = {
   parameters: {
     layout: "fullscreen",
     a11y: { test: "error" },
-    viewport: {
-      options: {
-        mobile: {
-          name: "Mobile · 390px",
-          styles: { width: "390px", height: "844px" },
-          type: "mobile",
-        },
-      },
-    },
     docs: {
       description: {
         component:
@@ -110,27 +102,10 @@ const meta = {
 } satisfies Meta<typeof FirstRelease>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Desktop: Story = {};
-export const Mobile: Story = {
-  parameters: {
-    chromatic: { modes: { mobile: { viewport: "mobile" } } },
-  },
-  globals: { viewport: { value: "mobile", isRotated: false } },
-};
-
-export const SmallMobile: Story = {
-  parameters: {
-    viewport: {
-      options: {
-        narrow: {
-          name: "Small mobile · 320px",
-          styles: { width: "320px", height: "740px" },
-          type: "mobile",
-        },
-      },
-    },
-  },
-  globals: { viewport: { value: "narrow", isRotated: false } },
+// Keep the export name so existing links to the storefront story still resolve.
+export const Desktop: Story = {
+  name: "Whatnot Catalog",
+  parameters: { chromatic: { modes: homepageModes } },
 };
 
 export const StripeCatalog: Story = { args: { stripeShop: true } };
