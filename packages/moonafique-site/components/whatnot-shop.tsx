@@ -1,8 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { whatnotUrl } from "@/lib/site-content";
 import type { FeaturedPiece } from "@/lib/whatnot-featured";
+import { WhatnotListingPhoto } from "./whatnot-listing-photo";
 
 export function WhatnotShop({ pieces, searchQuery = "" }: {
   pieces: FeaturedPiece[] | null;
@@ -20,9 +20,7 @@ export function WhatnotShop({ pieces, searchQuery = "" }: {
           {matches.map(piece => (
             <li key={piece.id} className="overflow-hidden rounded-2xl border bg-card">
               <a href={piece.href} className="group flex h-full flex-col focus-visible:outline-offset-[-4px]">
-                {piece.image && <div className="relative aspect-[4/3] bg-surface">
-                  <Image src={piece.image} alt="" fill sizes="(min-width: 1024px) 500px, (min-width: 640px) 44vw, 90vw" className="object-contain" />
-                </div>}
+                <WhatnotListingPhoto key={piece.image} src={piece.image} />
                 <div className="flex flex-1 flex-col items-start gap-4 p-6">
                   <h3 className="break-words text-2xl">{piece.title}</h3>
                   <p className="leading-7 text-muted-foreground">{piece.note}</p>

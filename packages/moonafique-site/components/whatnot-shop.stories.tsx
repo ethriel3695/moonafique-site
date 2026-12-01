@@ -35,7 +35,21 @@ export const SearchMatch: Story = {
   args: { searchQuery: "GRIMM" },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("heading", { name: grimm.title })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /Candycane/ })).toHaveTextContent("Photo unavailable");
     await expect(canvas.queryByRole("heading", { name: lyre.title })).not.toBeInTheDocument();
+  },
+};
+export const BrokenPhoto: Story = {
+  args: { pieces: [lyre, { ...grimm, image: "data:image/png;base64,YmFk" }] },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Photo unavailable")).toBeVisible();
+    const brokenCard = canvas.getByRole("link", { name: /Candycane/ });
+    const photoCard = canvas.getByRole("link", { name: /favorite lyre/i });
+    await expect(brokenCard).toHaveAttribute("href", grimm.href);
+
+    const titleOffset = (title: string, card: HTMLElement) =>
+      canvas.getByRole("heading", { name: title }).getBoundingClientRect().top - card.getBoundingClientRect().top;
+    await expect(titleOffset(grimm.title, brokenCard)).toBeCloseTo(titleOffset(lyre.title, photoCard), 0);
   },
 };
 export const NoMatches: Story = { args: { searchQuery: "dinosaur" } };
