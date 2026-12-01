@@ -6,3 +6,15 @@ allowBuilds:
   unrs-resolver: true
 minimumReleaseAgeExclude:
   - chromatic@18.15.0
+  - '@storybook/addon-a11y@11.0.0'
+  - '@storybook/addon-docs@11.0.0'
+  - '@storybook/addon-mcp@11.0.0'
+  - '@storybook/addon-onboarding@11.0.0'
+  - '@storybook/addon-vitest@11.0.0'
+  - '@storybook/builder-vite@11.0.0'
+  - '@storybook/nextjs-vite@11.0.0'
+  - '@storybook/react-vite@11.0.0'
+  - '@storybook/react@11.0.0'
+  - eslint-plugin-storybook@11.0.0
+  - storybook@11.0.0
+  - vite-plugin-storybook-nextjs@11.0.0
