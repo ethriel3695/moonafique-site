@@ -51,12 +51,12 @@ export const EnrollmentClosed: Story = {
   args: { program: { ...storyProgram, enabled: false }, interestEnabled: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      canvas.getByRole("heading", { name: "The Grimm Path" }),
-    ).toBeVisible();
-    await expect(
-      canvas.getByRole("heading", { name: "Grimmoire Collection" }),
-    ).toBeVisible();
+    const pathCard = within(canvas.getByRole("heading", { name: "The Grimm Path" }).closest("article")!);
+    const collectionCard = within(canvas.getByRole("heading", { name: "Grimmoire Collection" }).closest("article")!);
+    await expect(pathCard.getByText(/gradient or two-toned jacket and a new ear style/)).toBeVisible();
+    await expect(pathCard.getByText(/Pants and boots may be solid colors/)).toBeVisible();
+    await expect(pathCard.getByText("Two different pets")).toBeVisible();
+    await expect(collectionCard.getByText(/This isn’t the Grimm of the Month\..*custom-painted Grimm completely unique to this subscription/)).toBeVisible();
     await expect(
       canvas.queryByRole("heading", { name: "ACEO Prints" }),
     ).not.toBeInTheDocument();
@@ -77,6 +77,22 @@ export const EnrollmentOpen: Story = {
     ).not.toBeInTheDocument();
   },
 };
+export const BetweenSignupWindows: Story = {
+  args: { rolling: true, now: new Date(storyEdition.period_close.getTime() - 60_000) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("radio", { name: "The Grimm Path" })).toBeVisible();
+    await expect(canvas.getByRole("radio", { name: "Grimmoire Collection" })).toBeEnabled();
+  },
+};
+
+export const RollingEnrollmentPaused: Story = {
+  args: { rolling: true, program: { ...storyProgram, enabled: false } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Enrollment paused")).toBeVisible();
+    await expect(canvas.queryByRole("radio")).not.toBeInTheDocument();
+  },
+};
+
 export const AlreadyHasGrimmMembership: Story = {
   args: { existingMembershipName: "Grimmoire Collection" },
   loaders: [async ({ abortSignal }) => {
@@ -128,9 +144,9 @@ export const ACEOEnrollmentClosed: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      canvas.getByRole("heading", { name: "ACEO Prints" }),
-    ).toBeVisible();
+    const printsCard = within(canvas.getByRole("heading", { name: "ACEO Prints" }).closest("article")!);
+    await expect(printsCard.getByText(/^We send you PRINTS of original art by the Moonafique family\..*each featuring a different piece of art/)).toBeVisible();
+    await expect(printsCard.getByText("Two PRINTS delivered each month")).toBeVisible();
     await expect(
       canvas.getByRole("heading", { name: "ACEO Originals" }),
     ).toBeVisible();
@@ -163,6 +179,24 @@ export const ACEOEnrollmentOpen: Story = {
     ).not.toBeInTheDocument();
   },
 };
+export const ACEOYearRound: Story = {
+  args: { club: "aceo", rolling: true, now: new Date(storyEdition.period_close.getTime() - 60_000) },
+  play: async ({ canvas, userEvent }) => {
+    const originals = canvas.getByRole("radio", { name: "ACEO Originals" });
+    await expect(canvas.getByRole("radio", { name: "ACEO Prints" })).toBeEnabled();
+    await userEvent.click(originals);
+    await expect(originals).toBeChecked();
+  },
+};
+
+export const ACEOSignupsPaused: Story = {
+  args: { club: "aceo", rolling: true, program: { ...storyProgram, enabled: false } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/We’ve paused new ACEO memberships/)).toBeVisible();
+    await expect(canvas.queryByRole("radio")).not.toBeInTheDocument();
+  },
+};
+
 export const LastKeeperPlace: Story = {
   args: {
     availability: {
@@ -187,6 +221,10 @@ export const ACEOPrintsFull: Story = {
       aceo_prints: { full: true, remaining: 0 },
     },
   },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("radio", { name: "ACEO Prints" })).toBeDisabled();
+    await expect(canvas.getByRole("radio", { name: "ACEO Originals" })).toBeEnabled();
+  },
 };
 export const ACEOOriginalsFull: Story = {
   args: {
@@ -196,6 +234,10 @@ export const ACEOOriginalsFull: Story = {
       aceo_originals: { full: true, remaining: 0 },
     },
   },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("radio", { name: "ACEO Originals" })).toBeDisabled();
+    await expect(canvas.getByRole("radio", { name: "ACEO Prints" })).toBeEnabled();
+  },
 };
 export const BothACEOTiersFull: Story = {
   args: {
@@ -204,6 +246,11 @@ export const BothACEOTiersFull: Story = {
       aceo_prints: { full: true, remaining: 0 },
       aceo_originals: { full: true, remaining: 0 },
     },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { name: "All membership spots are taken." })).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "Sign in to continue" })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("radio")).not.toBeInTheDocument();
   },
 };
 export const OnlyStarterAvailable: Story = {

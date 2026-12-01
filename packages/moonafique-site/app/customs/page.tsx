@@ -16,12 +16,12 @@ export default function CustomsPage() {
         <div className="grid items-start gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
           <div>
             <p className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#704a91]"><Sparkles className="size-4" aria-hidden="true" />Made at Moonafique</p>
-            <h1 className="max-w-lg font-display text-4xl leading-tight sm:text-5xl">Your idea.<br />Our next creation?</h1>
-            <p className="mt-6 max-w-md text-lg leading-8 text-[#665b70]">A keepsake, a character, something wonderfully unexpected. Tell us what you have in mind.</p>
+            <h1 className="max-w-lg font-display text-4xl leading-tight sm:text-5xl">What would you love us to make?</h1>
+            <p className="mt-6 max-w-md text-lg leading-8 text-[#665b70]">One of our custom projects was a 38-inch carp. Yours can start with a sketch, a favorite character, or just “I wonder if you could make this.”</p>
             <div className="mt-9 max-w-md rounded-2xl border border-[#4c326d]/15 p-6">
-              <h2 className="font-display text-xl">A request starts the conversation.</h2>
-              <p className="mt-3 text-sm leading-7 text-[#665b70]">We work through custom requests in the order they’re received. We’ll review your idea and discuss what’s possible before agreeing on a project.</p>
-              <p className="mt-3 text-sm leading-7 text-[#665b70]">Have a birthday or special occasion in mind? You can share the date for our information only. It does not move your request ahead in the queue or create a promise to complete or deliver an order by that date.</p>
+              <h2 className="font-display text-xl">What happens after you send it?</h2>
+              <p className="mt-3 text-sm leading-7 text-[#665b70]">We read requests in the order they come in. When we get to yours, we’ll talk through what we can make and decide together whether to go ahead.</p>
+              <p className="mt-3 text-sm leading-7 text-[#665b70]">If it’s a birthday gift, tell us when the birthday is. It helps to know, even though we can’t promise that date or move a request up the list.</p>
             </div>
           </div>
           <CustomRequestForm />

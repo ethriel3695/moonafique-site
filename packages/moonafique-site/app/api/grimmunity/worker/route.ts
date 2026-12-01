@@ -1,3 +1,4 @@
+import { deliverStaffSignups } from "@/lib/grimmunity/staff-signup-mail";
 import { database } from "@/lib/grimmunity/db";
 import { failure, jsonAction } from "@/lib/grimmunity/http";
 import { club, grimMode } from "@/lib/grimmunity/runtime";
@@ -8,6 +9,11 @@ import { deliverCustomEmails } from "@/lib/customs/mail";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 async function run() {
+  try {
+    await deliverStaffSignups(database(), grimMode(), Date.now() + 5_000);
+  } catch {
+    console.error("Membership signup staff notices need attention.");
+  }
   // Custom requests still receive backup delivery when membership billing is disabled.
   try {
     await deliverCustomEmails(database(), grimMode(), {

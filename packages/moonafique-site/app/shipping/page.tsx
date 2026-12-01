@@ -18,11 +18,11 @@ export default function ShippingPolicyPage() {
     </section>
     <section className="space-y-4"><h2 className="text-2xl">Time to make and pack</h2>
       <p>In-stock pieces typically ship within 1–2 business days. Made-to-order pieces typically ship within 2–3 weeks. For a custom request, we’ll discuss timing with you before you order.</p>
-      <p>Making and packing time is separate from transit time. Check the product page for any item-specific details.</p>
+      <p>The shipping estimate starts once your package is on its way. You’ll find any extra time we need to make your piece on its product page.</p>
     </section>
     <section className="space-y-4"><h2 className="text-2xl">Monthly memberships</h2>
       <p>Grimmunity and ACEO memberships have their own delivery terms. Shipping is quoted for your U.S. address and charged for each monthly shipment, including prepaid memberships. The shop’s free-shipping offer does not apply to memberships.</p>
-      <p>Allow up to 14 days after each successful membership payment for dispatch. Review your membership page and account for billing, shipping, and address-change details.</p>
+      <p>Give us up to 14 days after each successful membership payment to get your package in the mail. Your membership page and account have the details on billing, shipping, and changing your address.</p>
       <Link href="/communities" className="inline-block font-semibold text-primary underline underline-offset-4">Explore membership delivery details</Link>
     </section>
     <section className="space-y-4"><h2 className="text-2xl">Whatnot purchases</h2><p>Orders placed on Whatnot use the shipping options and tracking shown in your Whatnot account.</p></section>

@@ -14,11 +14,10 @@ export default function CreationsPage() {
           href="/#showcase"
           className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
         >
-          Back to selected work
+          Back to our favorites
         </Link>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-muted-foreground">
-          A look through our finished work. These are showcase pieces; their
-          appearance here does not indicate shop availability.
+          We keep photos here even after a piece finds a home. If you’re looking for something you can take home today, visit <Link className="font-semibold text-primary underline" href="/#shop">our shop</Link>.
         </p>
       </div>
       <CreationsShowcase headingLevel={1} />

@@ -1,3 +1,4 @@
+import { enrollmentAllowed, rollingEnrollment, signupEdition } from "./rolling-enrollment";
 import { randomUUID } from "node:crypto";
 import type { ShippingGateway, ShippingRate, LabelResult } from "../shippo";
 import { lockedProgram, one, transaction, type DB } from "./db";
@@ -14,7 +15,7 @@ import {
   type Parcel,
 } from "./shipping-profile";
 import type { Grimmunity } from "./service";
-import { tierIds, type Tier } from "./tiers";
+import { tierClub, tierIds, type Tier } from "./tiers";
 import { z } from "zod";
 
 export type ShippingQuote = {
@@ -55,12 +56,14 @@ export async function quoteMembership(
   raw: unknown,
 ) {
   const input = shippingQuoteInput.parse(raw);
+  const club = tierClub({ id: input.tierId });
   const id = randomUUID();
   const { tier, parcel } = await transaction(c.pool, async (db) => {
     const p = await lockedProgram(db, c.mode);
     if (
       !p.enabled ||
-      (c.mode === "live" && (!p.approved_at || !c.allowLiveEnrollment))
+      !enrollmentAllowed(club, c.mode !== "live" || c.allowLiveEnrollment) ||
+      (c.mode === "live" && !p.approved_at)
     )
       throw new ClubError("enrollment_closed");
     const tier = p.tiers.find(
@@ -72,11 +75,7 @@ export async function quoteMembership(
     if (!tier) throw new ClubError("membership_unavailable", 400);
     if (!addressValid(input.address, p.countries))
       throw new ClubError("unsupported_destination", 400);
-    const edition = await one<import("./model").Edition>(
-      db,
-      "SELECT * FROM grim.editions WHERE program_id=$1 AND state='open' AND enrollment_open<=$2 AND enrollment_close>$2 ORDER BY enrollment_open LIMIT 1",
-      [c.mode, c.now()],
-    );
+    const edition = await signupEdition(db, p, c.now(), rollingEnrollment(club));
     if (!edition) throw new ClubError("enrollment_closed");
     const allocation = edition.tier_allocations?.[tier.id];
     if (tier.member_cap !== undefined && !allocation)

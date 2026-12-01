@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-// import { fn } from 'storybook/test';
+import { expect } from 'storybook/test';
 
 import { CartProvider } from '@/lib/cart-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -28,5 +28,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// This needs to be mocked out better
-export const Default: Story = {};
+export const Default: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('button', { name: 'Open cart' })).not.toBeInTheDocument();
+  },
+};
+
+export const StripeShop: Story = {
+  args: { showCart: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Open cart' })).toBeVisible();
+  },
+};

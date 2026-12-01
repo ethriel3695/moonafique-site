@@ -18,8 +18,7 @@ export function ContactPageView({
           your mind?
         </h1>
         <p className="mt-6 max-w-md text-lg leading-8 text-muted-foreground">
-          A question about a piece, help with an order, or something you’d like
-          to know about the studio. Send us a message.
+          Did something catch your eye on a show? Need a hand with an order? Send us a note here or email us directly.
         </p>
         <a
           href="mailto:hello@moonafique.com"
@@ -30,8 +29,7 @@ export function ContactPageView({
         <div className="mt-8 max-w-md rounded-2xl border border-border bg-surface p-6">
           <h2 className="text-xl">Have a custom project in mind?</h2>
           <p className="mt-3 leading-7 text-muted-foreground">
-            Our custom request form gives you space for references, sizes,
-            colors, and any date you have in mind.
+            Tell us what you’re imagining. If you have a sketch or a photo, you can send that along with your idea.
           </p>
           <Link
             href="/customs"

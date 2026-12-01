@@ -38,6 +38,16 @@ describe("official Whatnot schedule import", () => {
     }
   });
 
+  it("keeps each public show’s Whatnot poster and tolerates absent or invalid artwork", async () => {
+    const thumbnail = { url: "https://images.whatnot.com/palooza?signature=poster" };
+    const result = await fetchWhatnotSchedule("test-token", fakeApi(user, page([
+      show(1, { title: "Pop-Up-Palooza", thumbnail }),
+      show(2, { thumbnail: null }),
+      show(3, { thumbnail: { url: "https://elsewhere.example/poster" } }),
+    ]), page([])));
+    expect(result.shows.map(show => show.thumbnailUrl)).toEqual([thumbnail.url, undefined, undefined]);
+  });
+
   it("includes public charity and raid-train shows while excluding private, finished and undated scheduled shows", async () => {
     const api = fakeApi(user, page([
       show(1, { visibility: "private" }), show(2, { status: "ended" }), show(3, { status: "cancelled" }),

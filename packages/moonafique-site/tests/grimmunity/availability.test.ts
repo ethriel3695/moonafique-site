@@ -14,7 +14,7 @@ it("publishes anonymous spot counts without exposing program or customer informa
     customers: ["private"],
     unavailable: false,
   });
-  const response = await GET();
+  const response = await GET(new Request("https://example.invalid/api/grimmunity/availability"));
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toEqual({ availability, editionId: "edition" });
@@ -25,7 +25,7 @@ it("does not fabricate a remaining count when storage is unavailable", async () 
     availabilityEditionId: null,
     unavailable: true,
   });
-  const response = await GET();
+  const response = await GET(new Request("https://example.invalid/api/grimmunity/availability"));
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ availability: {}, editionId: null });
   const prints = membershipTiers.find((tier) => tier.id === "aceo_prints")!;

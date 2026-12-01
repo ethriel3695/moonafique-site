@@ -1,0 +1,30 @@
+.packing-sheet { max-width: 58rem; color: #302539; overflow-wrap: anywhere; }
+.packing-heading { padding: 1.5rem; border-left: .35rem solid #70518a; background: #f4eff7; }
+.packing-heading h1 { font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.15; margin: .45rem 0 .7rem; }
+.packing-heading p, .packing-source, .packing-shipment h3 { font: 600 .88rem/1.55 system-ui, sans-serif; }
+.packing-source { color: #574d5c; font-weight: 400; margin: 1rem 0 1.4rem; }
+.packing-bin { padding: 1rem 1.25rem; border: 1px solid #d8cedd; border-radius: .8rem; margin: 1rem 0; background: white; }
+.packing-bin h2 { font: 700 1.35rem/1.3 system-ui, sans-serif; margin: 0 0 .7rem; }
+.packing-bin h2 span { margin-left: .6rem; font-size: 1rem; font-weight: 500; }
+.packing-shipment h3 { color: #574d5c; margin: .7rem 0 .2rem; }
+.packing-shipment ul { list-style: none; margin: 0; padding: 0; }
+.packing-shipment li { display: grid; grid-template-columns: .9rem minmax(0,1fr) auto auto; align-items: baseline; gap: .6rem; padding: .65rem 0; border-top: 1px solid #e5dfe8; font: .9rem/1.45 system-ui, sans-serif; }
+.packing-box { height: .8rem; width: .8rem; border: 1px solid #64566c; }
+.packing-qty { white-space: nowrap; }
+.packing-shipment small, .packing-hold { display: block; }
+.packing-hold { color: #784718; }
+@media print {
+  body:has(.packing-sheet) *:not(.packing-sheet, .packing-sheet *, :has(.packing-sheet)) { display: none !important; }
+  body:has(.packing-sheet), body:has(.packing-sheet) :has(.packing-sheet) { display: block !important; padding: 0 !important; margin: 0 !important; min-height: 0 !important; background: white !important; }
+  .packing-sheet { max-width: none; color: black; }
+  .packing-heading { background: white; padding: .45rem .8rem; }
+  .packing-heading h1 { font-size: 17pt; }
+  .packing-source { font-size: 9pt; margin: .5rem 0; }
+  .packing-bin { padding: .55rem .8rem; margin: .5rem 0; box-decoration-break: clone; }
+  .packing-bin h2, .packing-shipment h3 { break-after: avoid; }
+  .packing-shipment li { break-inside: avoid; padding: .25rem 0; font-size: 10pt; }
+}
+
+.packing-photo { display: block; width: fit-content; margin-top: .4rem; }
+.packing-photo img { display: block; max-width: 100%; width: auto; height: auto; max-height: 7rem; object-fit: contain; border-radius: .25rem; }
+@media print { .packing-photo img { max-height: 1in; max-width: 2in; } }

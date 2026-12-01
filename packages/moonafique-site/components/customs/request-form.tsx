@@ -60,10 +60,10 @@ export function CustomRequestForm() {
     <div ref={successRef} tabIndex={-1} role="status" className="rounded-3xl border border-[#4c326d]/15 bg-white p-7 shadow-sm outline-none sm:p-10">
       <CheckCircle2 className="mb-6 size-10 text-[#4c326d]" aria-hidden="true" />
       <h2 className="font-display text-3xl">Your idea is in our queue.</h2>
-      <p className="mt-4 leading-7">Thanks for sharing it with Moonafique! We work through custom requests in the order they’re received and will use your contact details to discuss your idea.</p>
-      <p className="mt-4 text-sm leading-6 text-[#665b70]">Your requested date is for our information only. It does not move your request ahead in the queue or mean we’ve agreed to complete or deliver an order by that date. Submitting does not guarantee acceptance or completion.</p>
+      <p className="mt-4 leading-7">Thanks for telling us what you have in mind! When we get to your spot on the list, we’ll reach out using the contact details you shared.</p>
+      <p className="mt-4 text-sm leading-6 text-[#665b70]">This saves your idea for us to talk about. We haven’t agreed to make it or deliver it by a particular date. Your place on the list stays the same if you’ve shared a date.</p>
       {!!saved.photoCount && <p className="mt-4 text-sm leading-6">{saved.photoCount} reference photo{saved.photoCount === 1 ? " was" : "s were"} saved privately with your request.</p>}
-      {saved.hasEmail && <p className="mt-4 text-sm leading-6">A confirmation email will be sent to the address you provided. If it doesn’t arrive, check your spam folder.</p>}
+      {saved.hasEmail && <p className="mt-4 text-sm leading-6">We’ll email you a copy. If you don’t see it in your inbox, check your spam folder.</p>}
       {saved.reference && <p className="mt-5 break-all text-xs text-[#665b70]">Keep this reference: {saved.reference}</p>}
       <Link href="/#showcase" className="mt-8 inline-flex min-h-11 items-center gap-2 font-bold text-[#4c326d] underline underline-offset-4">Back to our creations <ArrowRight className="size-4" aria-hidden="true" /></Link>
     </div>
@@ -102,7 +102,7 @@ export function CustomRequestForm() {
       <fieldset disabled={saving} className="space-y-5 border-t border-[#4c326d]/10 pt-7">
         <legend className="float-left mb-5 w-full font-display text-2xl">Is there a date in mind?</legend>
         <label className="flex clear-both cursor-pointer items-start gap-3 text-sm leading-6">
-          <input className="mt-1 size-4 shrink-0 accent-[#4c326d]" type="checkbox" checked={hasDeadline} onChange={(e) => setHasDeadline(e.target.checked)} aria-controls="custom-deadline" />
+          <input className="mt-1 size-4 shrink-0 accent-[#4c326d]" type="checkbox" checked={hasDeadline} onChange={(e) => setHasDeadline(e.target.checked)} aria-controls={hasDeadline ? "custom-deadline" : undefined} />
           I have a date or occasion to share.
         </label>
         {hasDeadline && <div id="custom-deadline" className="space-y-5 rounded-2xl bg-[#f6f2fa] p-5">
@@ -112,7 +112,7 @@ export function CustomRequestForm() {
           <label className="block text-sm font-semibold">What’s the occasion? <span className="font-normal text-[#665b70]">(optional)</span>
             <input className={field} name="occasion" maxLength={300} placeholder="A birthday, a gift, a special event…" />
           </label>
-          <p id="date-help" className="text-sm leading-6 text-[#665b70]">This date is for our information only. It is not a promise or agreement to complete or deliver an order by that date. We work through requests in the order received; a requested date does not move you ahead in the queue.</p>
+          <p id="date-help" className="text-sm leading-6 text-[#665b70]">We’ll keep your date with your request. We can’t promise to finish or deliver by then. We go through ideas in the order they come in.</p>
         </div>}
       </fieldset>
       <div className="space-y-5 border-t border-[#4c326d]/10 pt-6">

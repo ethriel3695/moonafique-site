@@ -64,7 +64,7 @@ const messages: Record<string, string> = {
   checkout_rate_limited: "Too many requests. Wait a few minutes and try again.",
   staff_only: "This page is for Moonafique staff.",
   enrollment_closed:
-    "Enrollment is closed. Check the next opening on the Grimmunity page.",
+    "New signups are paused. Visit the membership page for updates.",
   tiers_not_ready:
     "The membership offer is still being finalized. Enrollment is not available yet.",
   membership_unavailable:

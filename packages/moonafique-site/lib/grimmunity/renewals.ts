@@ -1,3 +1,5 @@
+import { tierClub } from "./tiers";
+import { acceptsPayment, monthlyEdition, rollingMembershipsConfigured } from "./rolling-enrollment";
 import { createHash, randomUUID } from "node:crypto";
 import { noticeBody, plannedChargeDate } from "./billing-notice";
 import type { ReplacementIntent } from "./renewal-replacement";
@@ -441,7 +443,7 @@ export async function managedPayment(
     "UPDATE grim.outbox SET state='review' WHERE id=$1 AND state='pending'",
     [cycle.notice_id],
   );
-  return { reason: null, coverage: coverage.invoice_id };
+  return { reason: null, coverage: coverage.invoice_id, initial: cycle.initial };
 }
 
 async function queueNotice(
@@ -452,15 +454,11 @@ async function queueNotice(
   cycle: BillingCycle,
 ) {
   const at = plannedChargeDate(c.now());
-  const edition = await one<import("./model").Edition>(
-    db,
-    "SELECT * FROM grim.editions WHERE program_id=$1 AND period_open<=$2 AND period_close>$2",
-    [c.mode, cycle.period_start],
-  );
+  const rolling = !!m.tier_snapshot.rolling_signup_at;
+  const edition = await monthlyEdition(db, p, cycle.period_start, rolling);
   if (
     !edition ||
-    ["draft", "vaulted"].includes(edition.state) ||
-    at >= edition.payment_cutoff
+    !acceptsPayment(edition, at, rolling)
   )
     return hold(c, db, m, cycle.invoice_id, "edition_not_ready_for_payment");
   const message = randomUUID(),
@@ -543,15 +541,11 @@ export async function prepareRenewal(
       ))
     )
       return;
-    const edition = await one<import("./model").Edition>(
-      db,
-      "SELECT * FROM grim.editions WHERE program_id=$1 AND period_open<=$2 AND period_close>$2",
-      [c.mode, new Date(line.start * 1000)],
-    );
+    const rolling = !!m.tier_snapshot.rolling_signup_at;
+    const edition = await monthlyEdition(db, p, new Date(line.start * 1000), rolling);
     if (
       !edition ||
-      ["draft", "vaulted"].includes(edition.state) ||
-      plannedChargeDate(c.now()) >= edition.payment_cutoff
+      !acceptsPayment(edition, plannedChargeDate(c.now()), rolling)
     )
       return hold(c, db, m, invoiceId, "edition_not_ready_for_payment");
     const parcel = shippingParcel(m.tier_snapshot);
@@ -721,15 +715,11 @@ export async function collectRenewal(
     );
     if (!s.validPlan || !["active", "past_due"].includes(s.status))
       return hold(c, db, m, invoiceId, "subscription_changed_after_notice");
-    const edition = await one<import("./model").Edition>(
-      db,
-      "SELECT * FROM grim.editions WHERE program_id=$1 AND period_open<=$2 AND period_close>$2",
-      [c.mode, cycle.period_start],
-    );
+    const rolling = !!m.tier_snapshot.rolling_signup_at;
+    const edition = await monthlyEdition(db, p, cycle.period_start, rolling);
     if (
       !edition ||
-      ["draft", "vaulted"].includes(edition.state) ||
-      c.now() >= edition.payment_cutoff
+      !acceptsPayment(edition, c.now(), rolling)
     )
       return hold(c, db, m, invoiceId, "edition_not_ready_for_payment");
     const coverage = await one<Coverage>(
@@ -1002,7 +992,9 @@ export async function runManagedMember(
     if (!cycle) continue;
     if (cycle.state === "preparing") await finishRenewal(c, invoiceId);
     await c.reconcileInvoice(invoiceId);
-    await collectRenewal(c, invoiceId, approved);
+    const enrolledAt = m.tier_snapshot.rolling_signup_at;
+    const rollingCycle = rollingMembershipsConfigured(tierClub(m.tier_snapshot)) && !!enrolledAt && cycle.period_start.getTime() >= Date.parse(enrolledAt);
+    await collectRenewal(c, invoiceId, approved || rollingCycle);
     await c.reconcileInvoice(invoiceId);
   }
 }

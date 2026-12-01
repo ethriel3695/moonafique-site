@@ -20,10 +20,10 @@ export type ShowcaseFeature = {
 export const showcaseFeatures: ShowcaseFeature[] = [
   {
     id: 'devils-favorite-lyre',
-    category: 'A quiet kind of music',
+    category: 'October Print Wars',
     title: "The Devil’s Favorite Lyre",
     description:
-      'A horned skull silhouette and a surprisingly quiet voice. This finished lyre brings a little of Moonafique’s mischief to music.',
+      'We painted this skull-shaped lyre and strung it so you can play it. Put it under a black light and the finish glows.',
     detail: 'Finished piece · plays quietly',
     missingImage: 'A photograph of the finished horned skull lyre',
     images: [{
@@ -36,10 +36,10 @@ export const showcaseFeatures: ShowcaseFeature[] = [
   },
   {
     id: 'moonafique-houses',
-    category: 'A world to get lost in',
+    category: 'Grimmfest',
     title: 'The four houses of Moonafique',
     description:
-      'Meet Marrowick, Hollowsmere, Veradell, and Glimmerfell, the four houses of Moonafique, with room for a whole world of stories.',
+      'Each of our four houses has its own crest. Look closely at Glimmerfell’s and you’ll see a little door with stepping stones leading up to it.',
     detail: 'Marrowick · Hollowsmere · Veradell · Glimmerfell',
     missingImage: 'The four approved Moonafique house crests',
     images: [
@@ -79,7 +79,7 @@ export const showcaseFeatures: ShowcaseFeature[] = [
     category: 'Original art, up close',
     title: 'Art that fits in your hand',
     description:
-      'Small enough to hold in one hand, with plenty to look at. Our original ACEOs measure just 2.5 by 3.5 inches, with plenty to discover up close.',
+      'See the purple spines on this little dinosaur? The whole painting fits on a 2.5 by 3.5 inch art card.',
     detail: 'ACEO · 2.5 × 3.5 inches',
     missingImage: 'A photograph or scan of the original ACEO collection',
     images: [{

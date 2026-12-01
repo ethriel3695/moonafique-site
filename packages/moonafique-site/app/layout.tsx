@@ -8,6 +8,7 @@ import { CartProvider } from "@/lib/cart-context";
 import { Toaster } from "@/components/ui/toaster";
 import { Footer } from "@/components/Footer";
 import { brandDescription } from "@/lib/site-content";
+import { stripeStorefrontEnabled } from "@/lib/storefront-mode";
 import "./globals.css";
 
 export const metadata = {
@@ -62,7 +63,7 @@ export default async function Layout({
             <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-primary focus:px-5 focus:py-3 focus:font-bold focus:text-primary-foreground">
               Skip to content
             </a>
-            <SiteHeader />
+            <SiteHeader showCart={stripeStorefrontEnabled} />
             <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-28">{children}</main>
             <Footer />
           </TooltipProvider>

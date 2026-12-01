@@ -2,25 +2,7 @@ import { z } from "zod";
 import { validatePhotoFiles } from "./photos";
 import { ClubError } from "../grimmunity/model";
 
-async function readBytes(request: Request, limit: number) {
-  const reader = request.body?.getReader();
-  if (!reader) throw new ClubError("invalid_request", 400);
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > limit) {
-        await reader.cancel();
-        throw new ClubError("invalid_request", 413);
-      }
-      chunks.push(value);
-    }
-  } finally { reader.releaseLock(); }
-  return Buffer.concat(chunks);
-}
+import { readBytes } from "../request-bytes";
 
 export async function readRequestBody(request: Request) {
   return JSON.parse((await readBytes(request, 32768)).toString("utf8")) as unknown;

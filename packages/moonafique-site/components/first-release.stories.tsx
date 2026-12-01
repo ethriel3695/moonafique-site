@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { WhatnotShop } from "./whatnot-shop";
 import { Homepage } from "@/components/homepage";
 import { SiteHeader } from "@/components/siteHeader";
 import { Footer } from "@/components/Footer";
@@ -44,14 +45,15 @@ const products: ProductWithPrice[] = [
     metadata: { status: "comingSoon" },
   },
 ];
-function FirstRelease() {
+function FirstRelease({ stripeShop = false }: { stripeShop?: boolean }) {
   return (
     <CartProvider storageKey="storybook-first-release">
       <TooltipProvider>
-        <SiteHeader />
+        <SiteHeader showCart={stripeShop} />
         <main>
           <Homepage
-            catalog={
+            stripeShop={stripeShop}
+            catalog={stripeShop ? (
               <div>
                 <p className="mb-5 rounded-xl border border-border bg-surface p-4 text-sm">
                   Storybook catalog examples. Photos illustrate layout; sample
@@ -63,7 +65,11 @@ function FirstRelease() {
                   ))}
                 </div>
               </div>
-            }
+            ) : <WhatnotShop pieces={[{
+              note: "A strung, hand-painted instrument that glows under black light.",
+              id: "lyre", title: "The Devil’s Favorite Lyre", image: "/showcase/devils-favorite-lyre-glow.jpg",
+              href: "https://www.whatnot.com/listing/TGlzdGluZ05vZGU6MjM5ODE4MzIyMg==",
+            }]} />}
             newsletter={
               <EmailSignupForm
                 subscribe={async () => {
@@ -126,3 +132,5 @@ export const SmallMobile: Story = {
   },
   globals: { viewport: { value: "narrow", isRotated: false } },
 };
+
+export const StripeCatalog: Story = { args: { stripeShop: true } };

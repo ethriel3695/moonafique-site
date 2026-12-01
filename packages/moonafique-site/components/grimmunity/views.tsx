@@ -16,6 +16,7 @@ import {
   type Program,
 } from "@/lib/grimmunity/model";
 import {
+  clubSoldOut,
   membershipTiers,
   publicTierCopy,
   shippingLabel,
@@ -195,6 +196,7 @@ export function OfferView({
   program,
   edition,
   nextEdition,
+  rolling = false,
   now = new Date(),
   fixture = false,
   interestEnabled = false,
@@ -207,6 +209,7 @@ export function OfferView({
   program?: Program;
   edition?: Edition;
   nextEdition?: Edition;
+  rolling?: boolean;
   now?: Date;
   fixture?: boolean;
   interestEnabled?: boolean;
@@ -236,9 +239,9 @@ export function OfferView({
     configured &&
     !!program?.enabled &&
     !!edition &&
-    edition.state === "open" &&
-    now >= edition.enrollment_open &&
-    now.getTime() < edition.enrollment_close.getTime() - 31 * 60000 &&
+    (rolling ? edition.state !== "vaulted" && now >= edition.period_open && now < edition.period_close :
+      edition.state === "open" && now >= edition.enrollment_open &&
+      now.getTime() < edition.enrollment_close.getTime() - 31 * 60000) &&
     program.tiers.every(
       (t) =>
         (t.shipping !== null || t.shipping_mode === "shippo") &&
@@ -247,6 +250,7 @@ export function OfferView({
             edition.tier_allocations[t.id]!.retained_copies ===
               (t.retained_copies ?? 0))),
     );
+  const soldOut = open && clubSoldOut(club, availability);
   const grimm = club === "grimm";
   const other = collectionPages[grimm ? "aceo" : "grimm"];
   const CollectionIcon = grimm ? Moon : Palette;
@@ -290,6 +294,7 @@ export function OfferView({
     <MembershipAvailability
       key={availabilityEditionId ?? "unconfigured"}
       initial={availability}
+      club={club}
       editionId={availabilityEditionId}
       fixture={fixture}
     >
@@ -303,11 +308,10 @@ export function OfferView({
             <Sparkles aria-hidden className="mt-1 size-6 shrink-0 text-primary" />
             <div>
               <p className="text-lg font-bold text-primary sm:text-xl">
-                Two collections. Double the mischief.
+                Already collect the Grimm of the Month?
               </p>
               <p className="mt-2 max-w-4xl text-sm leading-7 sm:text-base">
-                Your Grimmunity subscription Grimm is <strong>different from the Grimm of the Month</strong>{" "}
-                sold at Grimmfest on Whatnot. Collect both for twice the Grimm goodness!
+                We make a <strong>different Grimm for the membership</strong> each month. You can still find the Grimm of the Month at our Grimmfest shows on Whatnot.
               </p>
             </div>
           </aside>
@@ -319,18 +323,18 @@ export function OfferView({
               {grimm ? "The Moonafique Grimmunity" : "ACEOs by Moonafique"}
             </p>
             <h1 className="max-w-2xl text-5xl leading-[1.08] sm:text-6xl">
-              {grimm ? "A growing cast" : "Original art."}
+              {grimm ? "Meet your" : "Art cards from"}
               <br />
               <span className="text-primary">
                 {grimm
-                  ? "of characters."
-                  : "A smaller scale."}
+                  ? "next Grimm."
+                  : "our family."}
               </span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-muted-foreground">
               {grimm
-                ? "Choose a mystery Grimm with accessories and matching pets, or a Grimmoire Collection character with an exclusive painted finish. A new character joins your collection each month."
-                : "Collect artwork that measures just 2.5 by 3.5 inches. Choose two prints or one original from each month’s collection, with plenty of detail in very little space."}
+                ? "We send you a new Grimm every month. The Grimm Path is for anyone who likes a surprise. If you love seeing the faces and outfits we paint, take a look at Grimmoire Collection."
+                : "An ACEO is a little piece of art the size of a trading card, just 2.5 by 3.5 inches. Our family makes them in all kinds of ways, from charcoal drawings to photographs."}
             </p>
             {grimm && <nav aria-label="Explore Grimmunity" className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold text-primary">
               <a href="#membership-tiers" className="inline-flex min-h-11 items-center underline underline-offset-4">Monthly memberships</a>
@@ -343,15 +347,15 @@ export function OfferView({
               <h2 className="text-2xl">
                 {grimm
                   ? "Two ways to collect Grimms."
-                  : "Prints to collect. Originals to keep."}
+                  : "What comes in the mail?"}
               </h2>
               <p className="mt-3 leading-7">
                 {grimm
-                  ? "The Grimm Path is $15 a month and includes accessories and two matching pets. Grimmoire Collection is $30 a month and includes a Grimm with an exclusive painted finish, coordinated accessories worn by the Grimm, and one custom-painted pet."
-                  : "ACEO Prints includes two physical prints of original Moonafique artwork for $10 a month. ACEO Originals includes one original piece from the new monthly collection for $20."}
+                  ? "For $15 a month, The Grimm Path includes a mystery Grimm with a gradient or two-toned jacket, accessories, and two different pets. Grimmoire Collection ($30 a month) includes a custom-painted Grimm unique to this subscription, coordinated accessories, and one custom-painted pet."
+                  : "ACEO Prints is $10 a month. We send you PRINTS of original art by the Moonafique family. You’ll get two prints each month, each featuring a different piece of art. With ACEO Originals, you get one original piece from that month’s collection for $20."}
               </p>
               <p className="mt-4 text-sm leading-6 text-muted-foreground">
-                Shipping is additional and calculated for your delivery address.
+                Shipping is extra. We’ll use your address to work out the cost before you pay.
               </p>
             </div>
             <div className="grid gap-6 sm:grid-cols-2">
@@ -362,13 +366,13 @@ export function OfferView({
                 />
                 <h2 className="text-xl">
                   {grimm
-                    ? "Made for your collection"
-                    : "Small enough to make room for"}
+                    ? "Which colors do you love?"
+                    : "Where will yours go?"}
                 </h2>
                 <p className="mt-2 text-sm leading-6">
                   {grimm
-                    ? "Tell us six preferred colors for The Grimm Path and any colors to avoid. They guide the monthly mystery; the finished character is still a surprise."
-                    : "Build a small gallery, keep a collection in an album, or give a print to someone who would appreciate it. The format leaves the choice to you."}
+                    ? "When you join The Grimm Path, tell us six colors you love and any you’d rather skip. We use those as a guide. Which Grimm you get is still a surprise."
+                    : "They fit in trading card sleeves. You can keep yours in an album, pop one in a little frame, or give a print to a friend."}
                 </p>
               </div>
               <div>
@@ -376,11 +380,9 @@ export function OfferView({
                   aria-hidden
                   className="mb-3 size-5 text-primary"
                 />
-                <h2 className="text-xl">Something new each month</h2>
+                <h2 className="text-xl">After you join</h2>
                 <p className="mt-2 text-sm leading-6">
-                  Each month adds a new piece to the collection. Review your
-                  payments, delivery details, and renewal settings in your
-                  account.
+                  You can check your payments, delivery details, and renewal settings in your account.
                 </p>
               </div>
             </div>
@@ -393,41 +395,41 @@ export function OfferView({
             <Status>
               {existingMembershipName
                 ? "Membership on your account"
-                : open
+                : soldOut ? "Sold out" : open
                   ? "Enrollment open"
-                  : "Coming soon"}
+                  : rolling ? "Enrollment paused" : "Coming soon"}
             </Status>
             <h2 className="mt-5 text-3xl">
               {existingMembershipName
                 ? "Your collection."
-                : open
+                : soldOut ? "All membership spots are taken." : open
                   ? "Choose your membership."
-                  : "The next collection is taking shape."}
+                  : "Signups are closed for now."}
             </h2>
             <p className="mt-5 leading-7">
               {existingMembershipName
                 ? "View your current membership and manage your deliveries below."
                 : grimm
-                  ? "Explore The Grimm Path and Grimmoire Collection below, then choose the Grimm membership that fits your collection."
-                  : "Explore the prints and originals below, then choose how you want to collect."}
+                  ? "You can see what comes with each Grimm membership below."
+                  : "You can compare the prints and originals memberships below."}
             </p>
             <p className="mt-4 text-sm leading-6">
               {grimm
-                ? "Grimmoire Collection has limited places. When they’re filled, it is “Vaulted for now” and closed to new members. Existing memberships continue."
-                : "Prints and Originals each have limited places. Check the availability shown with each membership."}
+                ? "We have a limited number of Grimmoire spots. When they fill up, you’ll see “Vaulted for now.” If you’re already a member, we’ll keep sending your Grimms."
+                : "Prints and Originals each have a limited number of spots. You can see what’s open below."}
             </p>
             {existingMembershipName || open ? (
               <Button asChild className="mt-6 w-full">
                 <a href="#membership-tiers">
                   {existingMembershipName
                     ? "View your membership"
-                    : "Choose your membership"}
+                    : soldOut ? "View memberships" : "Choose your membership"}
                 </a>
               </Button>
             ) : (
               <>
                 <p className="mt-4 text-sm leading-6">
-                  {nextEdition && program?.enabled
+                  {rolling ? `We’ve paused new ${grimm ? "Grimm" : "ACEO"} memberships for now. You can sign up for updates below.` : nextEdition && program?.enabled
                     ? `Next planned opening: ${dateLabel(nextEdition.enrollment_open)} (America/Boise).`
                     : `First shipments are planned for ${launchPlan.firstShipmentLabel}. Join the interest list for launch news.`}
                 </p>
@@ -471,6 +473,8 @@ export function OfferView({
             <div className="mt-6">
               <ExistingMembershipNotice name={existingMembershipName} />
             </div>
+          ) : soldOut ? (
+            <>{tierComparison}<p className="mt-6">All spots are taken. Check back here for openings.</p></>
           ) : open && program && edition && !signedIn && !fixture ? (
             <>{tierComparison}<div className="mt-6 rounded-3xl border border-primary/20 bg-card p-6 sm:p-8">
               <h3 className="text-2xl">Start with a quick sign-in.</h3>
@@ -497,8 +501,7 @@ export function OfferView({
           ) : (
             <>
               <p className="mb-5 text-sm font-semibold">
-                Paid enrollment is currently closed. Explore the memberships
-                below and join the launch list for the opening announcement.
+                {rolling ? "You can still explore both memberships below." : "Paid enrollment is currently closed. Explore the memberships below and join the launch list for the opening announcement."}
               </p>
               {tierComparison}
             </>
@@ -510,16 +513,14 @@ export function OfferView({
         >
           <h2 id="delivery-heading" className="text-2xl">
             {grimm
-              ? "Your Grimm, carefully boxed."
-              : "Your artwork, carefully packed."}
+              ? "How we ship your Grimm"
+              : "How we ship your art"}
           </h2>
           <p className="mt-3 max-w-3xl leading-7 text-muted-foreground">
             {grimm
-              ? "Your Grimm ships in a box with its included pieces."
-              : "Your prints or original artwork ship in a bubble mailer."}{" "}
-            Shipping is quoted for your U.S. delivery address before checkout.
-            Shipping is billed for each monthly delivery. We show the shipping,
-            applicable sales tax, and total before payment.
+              ? "We box up your Grimm with its pet or pets and accessories."
+              : "We send your prints or original art in a bubble mailer."}{" "}
+            We calculate shipping for your U.S. address before checkout. You pay shipping for each monthly delivery. You’ll see shipping, any sales tax, and your total before you pay.
           </p>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
             If you join both collections, each membership has its own shipment

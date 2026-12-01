@@ -34,11 +34,10 @@ export function MadeAtMoonafique({
               Made at Moonafique
             </p>
             <h2 id="made-at-moonafique-title" className="mt-4 text-4xl sm:text-5xl">
-              Selected work.
+              A few things we’ve made
             </h2>
             <p className="mt-4 text-lg leading-8 text-muted-foreground">
-              Collectibles, original art, and the worlds behind them. Here are a
-              few of the things that keep our studio curious.
+              If you’ve seen the skull lyre on Whatnot, here’s a closer look at it. You’ll also find our four house crests and one of our original art cards.
             </p>
           </div>
           <Button asChild variant="outline" className="w-fit shrink-0">

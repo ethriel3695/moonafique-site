@@ -39,6 +39,7 @@ export const tierSchema = z
     // Catalog only until the prepaid billing flow passes verification.
     billing_options: z.array(billingOptionSchema).length(3).optional(),
     billing: billingOptionSchema.optional(),
+    rolling_signup_at: z.iso.datetime().optional(),
   })
   .strict()
   .refine(
@@ -112,17 +113,17 @@ export const membershipTiers: Omit<Tier, "price_id" | "product_id">[] = [
     id: "grimm_starter",
     name: "The Grimm Path",
     description:
-      "Your path into Grimm collecting starts here. A mystery Grimm in a gradient or two-color finish, with a new ear style, accessories, and matching pets each month.",
+      "Each month we send you a mystery Grimm made for this membership, not the Grimm of the Month. It comes with a gradient or two-toned jacket, accessories, and two different pets.",
     amount: 1500,
     member_cap: null,
     retained_copies: 0,
     shipping: null,
     shipping_mode: "shippo",
     perks: [
-      "A mystery Grimm in a colorful finish, with a new ear style each month",
+      "A mystery Grimm with a gradient or two-toned jacket and a new ear style each month",
       "All six emotion faces",
-      "Two pairs of pants and two boots to dress for the monthly theme",
-      "Two matching pets",
+      "Two pairs of pants and two boots to dress for the monthly theme. Pants and boots may be solid colors.",
+      "Two different pets",
       "At least $24 in value for $15",
       "Pick six favorite colors and tell us any you’d rather skip",
     ],
@@ -132,7 +133,7 @@ export const membershipTiers: Omit<Tier, "price_id" | "product_id">[] = [
     id: "grimm_keeper",
     name: "Grimmoire Collection",
     description:
-      "Each month, get a custom-painted Grimm with an exclusive finish, coordinated accessories worn by your Grimm, and one custom-painted pet.",
+      "This isn’t the Grimm of the Month. Each month, we create a custom-painted Grimm completely unique to this subscription. Your Grimm wears coordinated accessories and comes with one custom-painted pet.",
     amount: 3000,
     member_cap: 12,
     retained_copies: 1,
@@ -150,14 +151,14 @@ export const membershipTiers: Omit<Tier, "price_id" | "product_id">[] = [
     id: "aceo_prints",
     name: "ACEO Prints",
     description:
-      "Two physical prints of original Moonafique ACEO artwork each month. Start a collection, add to a gallery, or share a print.",
+      "We send you PRINTS of original art by the Moonafique family. You’ll get two prints each month, each featuring a different piece of art.",
     amount: 1000,
     member_cap: 24,
     retained_copies: 0,
     shipping: null,
     shipping_mode: "shippo",
     perks: [
-      "Two ACEO prints delivered each month",
+      "Two PRINTS delivered each month",
       "Artwork from our original ACEO collections",
       "Small-format art to display, collect, or share",
     ],
@@ -167,7 +168,7 @@ export const membershipTiers: Omit<Tier, "price_id" | "product_id">[] = [
     id: "aceo_originals",
     name: "ACEO Originals",
     description:
-      "One original ACEO artwork from the new monthly collection. A small format with room for an individual piece in every collection.",
+      "Each month we send you one of the original art cards our family made for that month’s collection.",
     amount: 2000,
     member_cap: 12,
     retained_copies: 0,
@@ -219,6 +220,11 @@ export function shippingLabel(
 export function tierClub(tier: Pick<Tier, "id">): ClubId {
   return tier.id.startsWith("aceo_") ? "aceo" : "grimm";
 }
+export function clubSoldOut(club: ClubId, availability: TierAvailability) {
+  return membershipTiers.filter((tier) => tierClub(tier) === club)
+    .every((tier) => availability[tier.id]?.full === true);
+}
+
 export type TierAllocation = {
   capacity: number | null;
   retained_copies: number;

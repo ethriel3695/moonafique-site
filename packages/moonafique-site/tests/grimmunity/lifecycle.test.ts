@@ -38,6 +38,7 @@ vi.mock("../../lib/grimmunity/runtime", () => ({
   club: () => holder.service,
   grimMode: () => "sandbox",
 }));
+vi.mock("next/server", async original => ({ ...await original<typeof import("next/server")>(), after: vi.fn() }));
 import { grimWebhook } from "../../lib/grimmunity/webhook";
 
 const url = process.env.GRIM_TEST_DATABASE_URL;
@@ -74,7 +75,8 @@ async function join(owner = "collector_1", tierId: TierId = "entry") {
   );
   const r = (
     await pool.query<Reservation>(
-      "SELECT * FROM grim.reservations ORDER BY created_at DESC LIMIT 1",
+      `SELECT r.* FROM grim.reservations r JOIN grim.memberships m ON m.id=r.membership_id
+       WHERE m.owner_id=$1 ORDER BY r.created_at DESC LIMIT 1`, [owner],
     )
   ).rows[0];
   return { ...billing.complete(r.session_id!), r };
@@ -802,6 +804,36 @@ it("delivers the outbox only to the sandbox sink and deduplicates completed noti
   expect(
     (await pool.query("SELECT state FROM grim.outbox")).rows[0].state,
   ).toBe("sent");
+});
+it("sends only a new membership purchase when a historical invoice is replayed and other mail is pending", async () => {
+  const old = await join("earlier");
+  const fresh = await join("newbuyer");
+  const cutoff = old.invoice.paidAt! + 1;
+  fresh.invoice.paidAt = cutoff + 1;
+  vi.stubEnv("GRIM_CUSTOMER_PURCHASE_EMAILS_FROM", new Date(cutoff * 1000).toISOString().replace(".000Z", "Z"));
+  vi.stubEnv("GRIM_SEND_EMAILS", "disabled");
+  vi.stubEnv("GRIM_TEST_EMAIL", "receipt-sink@example.invalid");
+  vi.stubEnv("RESEND_API_KEY", "re_fixture");
+  vi.stubEnv("RESEND_FROM_EMAIL", "sender@example.invalid");
+  notifications.send.mockReset().mockResolvedValue({ data: { id: "receipt_fixture" }, error: null });
+  try {
+    await event("invoice.paid", old.invoice.id);
+    await event("invoice.paid", fresh.invoice.id);
+    await event("invoice.paid", fresh.invoice.id);
+    await pool.query(`INSERT INTO grim.outbox(id,program_id,membership_id,dedupe_key,subject,body)
+      VALUES($1,'sandbox',$2,'sandbox:shipping:test','Shipping notice','Test')`, [randomUUID(), fresh.r.membership_id]);
+    await Promise.all([1, 2].map(() => drainOutbox(pool, "sandbox", true, { scope: "purchases" })));
+    expect(notifications.send).toHaveBeenCalledTimes(1);
+    expect(notifications.send.mock.calls[0][0]).toMatchObject({to: "receipt-sink@example.invalid", subject: expect.stringContaining("monthly")});
+    const rows = await pool.query("SELECT dedupe_key,state FROM grim.outbox ORDER BY dedupe_key");
+    expect(rows.rows).toEqual([
+      {dedupe_key: `sandbox:paid:${old.invoice.id}`, state: "pending"},
+      {dedupe_key: `sandbox:purchase:${fresh.invoice.id}`, state: "sent"},
+      {dedupe_key: "sandbox:shipping:test", state: "pending"},
+    ]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 it("moves ambiguous old notification attempts to review without resending", async () => {
   const { invoice } = await join();

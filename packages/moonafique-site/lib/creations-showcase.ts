@@ -29,7 +29,7 @@ export const printWarsCreations: PrintWarsCreation[] = [
     id: 'mash-machine',
     month: 'November',
     title: 'Moonafique M.A.S.H. Machine',
-    description: 'The notebook game, brought off the page. Rainbow choice wheels, a spiral destiny dial, and glowing details make this Moonafique exclusive a playful return to childhood.',
+    description: 'Remember playing M.A.S.H. on notebook paper to find out where you’d live? We made a version with rainbow wheels you can spin and a destiny dial that glows.',
     theme: 'violet',
     note: 'Childhood Unlocked · November 2026 Print Wars',
     photos: mashMachinePhotos,
@@ -39,7 +39,7 @@ export const printWarsCreations: PrintWarsCreation[] = [
     month: 'August',
     title: 'Glow Butterfly Battle Bot',
     description:
-      'A butterfly with a fighting spirit. Our glowing battle bot brought a little unexpected beauty to August’s Print Wars.',
+      'We gave our battle bot a butterfly and a big pair of boots. Flip to the second photo to see which parts glow green.',
     theme: 'glow',
     hallOfFame: { href: 'https://3d-addicts.com/print-wars/hall-of-fame/#august-2026', label: 'August’s Print Wars Hall of Fame' },
     photos: [
@@ -88,7 +88,7 @@ export const printWarsCreations: PrintWarsCreation[] = [
     month: 'September',
     title: 'The Lion King Diorama',
     description:
-      'A beloved world, brought together piece by piece. Created by Moonafique for September’s Print Wars.',
+      'Look past the cubs on the ledge and you’ll spot Scar with the hyenas. His eyes glow green in the dark.',
     theme: 'gold',
     note: 'Most Creative Interpretation · September 2026 Printy Award',
     hallOfFame: { href: 'https://3d-addicts.com/print-wars/hall-of-fame/#september-2026', label: 'Our award in September’s Hall of Fame' },
@@ -114,7 +114,7 @@ export const printWarsCreations: PrintWarsCreation[] = [
     month: 'October',
     title: 'The Devil’s Favorite Lyre',
     description:
-      'Sweeping horns, a skull, and strings. A Moonafique creation for October’s Print Wars.',
+      'For October we built a lyre around a skull, with black horns curving up around the strings. The second photo shows it lit up in purple and blue.',
     theme: 'violet',
     hallOfFame: { href: 'https://3d-addicts.com/print-wars/hall-of-fame/#october-2026', label: 'October’s Print Wars Hall of Fame' },
     photos: [
@@ -143,7 +143,7 @@ export const customCarpCreation: {
 } = {
   title: 'An award-winning carp replica',
   description:
-    'At 38 inches long with a 30-inch girth, this custom carp replica was a project to remember. We loved bringing it to life.',
+    'Someone asked us to make a replica of their carp. It measured 38 inches from end to end and 30 inches around. That’s a lot of fish!',
   // Add a photo only after the customer grants permission. Keep this feature
   // anonymous: no customer identity, catch location, or identifying image metadata.
 };

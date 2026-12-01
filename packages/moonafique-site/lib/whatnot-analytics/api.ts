@@ -35,6 +35,17 @@ export class WhatnotReports {
     if (result.data.username.toLowerCase() !== "moonafique") throw new AnalyticsError("account");
     return { id: result.data.id, currency: result.data.seller_currency };
   }
+  async liveItemLabel(orderId: string) {
+    const page = z.object({
+      data: z.array(z.object({ order_id: z.literal(orderId), quantity: z.number().int().positive(),
+        purchased_item: z.object({ title: z.string().min(1) }) })),
+      next_cursor: z.string().nullish(),
+    }).parse(await this.request(`/orders/${encodeURIComponent(orderId)}/items?limit=5`));
+    if (!page.data.length) throw new AnalyticsError("response");
+    const labels = page.data.map(item => `${item.quantity} × ${item.purchased_item.title}`);
+    if (page.next_cursor) labels.push("additional items in Whatnot");
+    return labels.join(" · ");
+  }
   async generate(type: ReportType, start: string, end: string) {
     const parameters = type === "seller_financial_report" ? { report_type: type, start_date: start, end_date: end }
       : type === "analytics_overview_report" ? { report_type: type, start_at: start, end_at: end }

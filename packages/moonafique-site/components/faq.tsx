@@ -8,24 +8,23 @@ const faqs = [
   {
     question: 'What materials do you use for your 3D prints?',
     paragraphs: [
-      'Most pieces are printed in PLA or PETG, depending on what the design needs. We choose materials for clean detail, good color, and the kind of finish that feels nice in your hand.',
-      'Color is part of the fun for us, so we match filament to the creature instead of treating it like an afterthought.',
+      'We print most of our pieces with PLA or PETG. If you spot a Grimm on one of our shows and want to know which filament we used, ask us!',
     ],
   },
   {
     question: 'How long does shipping take?',
-    paragraphs: ['Shipping windows depend on whether an item is ready to ship or printed to order.'],
+    paragraphs: ['If we have your piece ready, we can pack it right away. If we’re printing it for you, it takes a little longer.'],
     bullets: [
       'In-stock pieces typically ship within 1 to 2 business days.',
-      `Standard shipping is estimated at ${shopShipping.standard.estimate} after dispatch.`,
-      `Express shipping is estimated at ${shopShipping.express.estimate} after dispatch.`,
+      `Standard shipping is estimated at ${shopShipping.standard.estimate} after we send your package.`,
+      `Express shipping is estimated at ${shopShipping.express.estimate} after we send your package.`,
     ],
   },
   {
     question: 'Do you offer custom designs?',
     paragraphs: [
-      'Yes. Custom ideas are one of our favorite parts of the work. You can come with a clear creature in mind or just a rough spark and we can help shape it into something printable.',
-      'Send references, size ideas, colors, and what you want the finished piece to feel like. That gives us the best starting point.',
+      'Yes! Tell us what you have in mind. A sketch or a photo helps, even if you’re still figuring it out.',
+      'Let us know how big you’d like it and which colors you’re thinking of. We’ll talk through what we can make.',
     ],
   },
   {
@@ -58,12 +57,8 @@ export function FAQ() {
             Good to know
           </p>
           <h2 className="mt-4 text-4xl sm:text-5xl">
-            A few details before you collect.
+            Questions about our 3D prints
           </h2>
-          <p className="mt-4 text-lg leading-8 text-muted-foreground">
-            We want your piece to arrive safely, make sense when you open it,
-            and stay in good condition once it is home.
-          </p>
         </div>
         <div className="mx-auto mt-12 max-w-3xl space-y-4">
           {faqs.map((faq, index) => (

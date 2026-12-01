@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, afterAll, expect, it } from "vitest";
+import { beforeAll, beforeEach, afterAll, afterEach, expect, it, vi } from "vitest";
 import { randomUUID, createHmac } from "node:crypto";
 import { Pool } from "pg";
 import { migrate } from "../../lib/grimmunity/migrations";
@@ -25,6 +25,8 @@ import {
   type BillingCycle,
   reissueNotice,
 } from "../../lib/grimmunity/renewals";
+import { deliverStaffSignups } from "../../lib/grimmunity/staff-signup-mail";
+import { drainOutbox } from "../../lib/grimmunity/outbox";
 import { saveEdition } from "../../lib/grimmunity/editions";
 import { replaceRenewal } from "../../lib/grimmunity/renewal-replacement";
 import { ClubError } from "../../lib/grimmunity/model";
@@ -74,6 +76,7 @@ const tiers: Tier[] = sandboxTiers.map((tier) => ({
 }));
 
 class ManagedFake extends FakeBilling {
+  firstPeriodStart = Date.parse("2026-11-02T18:00:00Z") / 1000;
   replacementRace = false;
   payCalls = 0;
   cancelEnds: Date[] = [];
@@ -144,8 +147,10 @@ class ManagedFake extends FakeBilling {
     start: async (_p, m, r) => {
       const subId = `sub_${r.id}`;
       if (!this.subscriptions.has(subId)) {
-        const start = Date.parse("2026-11-02T18:00:00Z") / 1000,
-          end = Date.parse("2026-12-02T18:00:00Z") / 1000;
+        const start = this.firstPeriodStart;
+        const next = new Date(start * 1000);
+        next.setUTCMonth(next.getUTCMonth() + 1);
+        const end = next.getTime() / 1000;
         this.subscriptions.set(subId, {
           id: subId,
           customer: m.customer_id!,
@@ -319,10 +324,11 @@ class ManagedFake extends FakeBilling {
 }
 
 beforeAll(() => migrate(pool));
+afterEach(() => vi.unstubAllEnvs());
 afterAll(() => pool.end());
 beforeEach(async () => {
   rate.amount = 625;
-  await pool.query("TRUNCATE grim.program CASCADE");
+  await pool.query("TRUNCATE grim.program,grim.staff_signup_notices CASCADE");
   await seedSandbox(pool);
   await pool.query(
     "UPDATE grim.program SET enabled=true,billing_policy='notice_shipping_v1',tiers=$1",
@@ -335,6 +341,7 @@ beforeEach(async () => {
 
 it("retains all twelve prepaid monthly deliveries and charges membership again only at annual renewal", async () => {
   const m = await firstPaid();
+  vi.stubEnv("GRIM_CUSTOMER_PURCHASE_EMAILS_FROM", "2026-11-24T00:00:00Z");
   for (let month = 1; month <= 12; month++) {
     const start = new Date(Date.UTC(2026, 10 + month, 2, 18));
     const end = new Date(Date.UTC(2026, 11 + month, 2, 18));
@@ -383,6 +390,11 @@ it("retains all twelve prepaid monthly deliveries and charges membership again o
     (await pool.query("SELECT * FROM grim.prepaid_periods")).rowCount,
   ).toBe(2);
   expect(billing.payCalls).toBe(12);
+  const receipts = await pool.query("SELECT dedupe_key, subject FROM grim.outbox WHERE dedupe_key LIKE 'sandbox:purchase:%'");
+  expect(receipts.rows).toEqual([{
+    dedupe_key: "sandbox:purchase:in_month_12",
+    subject: `Payment confirmed: ${m.tier_snapshot.name} (12 months prepaid)`,
+  }]);
 });
 
 it("replaying an old completed checkout never turns a later invoice into a new initial payment", async () => {
@@ -479,16 +491,16 @@ it("missing prepaid coverage prevents a shipping-only payment from granting a de
   await collectRenewal(c, cycle.invoice_id, true);
   expect(billing.payCalls).toBe(0);
 });
-async function join(months: BillingMonths = 12) {
+async function join(months: BillingMonths = 12, tierId: Tier["id"] = "grimm_keeper") {
   const quote = await quoteMembership(c, shipping, "collector", {
-    tierId: "grimm_keeper",
+    tierId,
     address: delivery,
   });
   await c.checkout(
     { id: "collector", email: "collector@example.invalid" },
     {
       requestKey: randomUUID(),
-      tierId: "grimm_keeper",
+      tierId,
       billingMonths: months,
       termsVersion: "sandbox-review-v1",
       country: "US",
@@ -551,7 +563,9 @@ it.each([1, 6, 12] as const)(
   async (months) => {
     rate.amount = 625;
     const m = await join(months);
+    vi.stubEnv("GRIM_CUSTOMER_PURCHASE_EMAILS_FROM", "2026-11-02T18:00:00Z");
     expect(m.tier_snapshot.billing?.months).toBe(months);
+    expect((await pool.query("SELECT id FROM grim.staff_signup_notices")).rowCount).toBe(0);
     expect(billing.payCalls).toBe(0);
     expect((await pool.query("SELECT * FROM grim.fulfillments")).rowCount).toBe(
       0,
@@ -566,12 +580,22 @@ it.each([1, 6, 12] as const)(
     expect((await pool.query("SELECT * FROM grim.fulfillments")).rowCount).toBe(
       1,
     );
+    await c.reconcileInvoice("in_initial");
+    const receipts = await pool.query("SELECT subject, body FROM grim.outbox WHERE dedupe_key='sandbox:purchase:in_initial'");
+    expect(receipts.rowCount).toBe(1);
+    const term = months === 1 ? "monthly" : `${months} months prepaid`;
+    expect(receipts.rows[0].subject).toBe(`Payment confirmed: ${m.tier_snapshot.name} (${term})`);
+    expect(receipts.rows[0].body).toContain(`Membership: ${m.tier_snapshot.name}\nBilling term: ${term}`);
+    expect((await pool.query("SELECT kind, subject FROM grim.staff_signup_notices")).rows).toEqual([{
+      kind: "subscription", subject: `New paid membership: ${m.tier_snapshot.name} (${months === 1 ? "monthly" : months + " months prepaid"})`,
+    }]);
     expect(
       (await pool.query("SELECT * FROM grim.prepaid_periods")).rows[0].amount,
     ).toBe(membershipBilling(3000, months).amount);
   },
 );
 it("quotes monthly postage, itemizes a shipping-only renewal, and charges once after a delivered seven-day notice", async () => {
+  vi.stubEnv("GRIM_CUSTOMER_PURCHASE_EMAILS_FROM", "2026-11-01T00:00:00Z");
   const m = await firstPaid(),
     cycle = await renewal(m);
   expect(cycle).toMatchObject({
@@ -599,6 +623,8 @@ it("quotes monthly postage, itemizes a shipping-only renewal, and charges once a
     collectRenewal(c, cycle.invoice_id, true),
   ]);
   expect(billing.payCalls).toBe(1);
+  expect((await pool.query("SELECT id FROM grim.staff_signup_notices")).rowCount).toBe(1);
+  expect((await pool.query("SELECT dedupe_key FROM grim.outbox WHERE dedupe_key LIKE 'sandbox:purchase:%'")).rows).toEqual([{dedupe_key: "sandbox:purchase:in_initial"}]);
   expect((await pool.query("SELECT tier_snapshot FROM grim.entitlements WHERE invoice_id='in_renewal'")).rows[0].tier_snapshot.shipping.amount).toBe(695);
   expect((await pool.query("SELECT * FROM grim.fulfillments")).rowCount).toBe(
     2,
@@ -935,4 +961,158 @@ it("does not automatically charge for an edition after its payment cutoff", asyn
       )
     ).rows[0].hold_reason,
   ).toBe("edition_not_ready_for_payment");
+});
+
+it.each([
+  ["grimm_keeper", "GRIM_ROLLING_MEMBERSHIPS"],
+  ["aceo_prints", "ACEO_ROLLING_MEMBERSHIPS"],
+  ["aceo_originals", "ACEO_ROLLING_MEMBERSHIPS"],
+] as const)("fulfills the reserved %s edition when Stripe starts the subscription after midnight", async (tierId, setting) => {
+  vi.stubEnv(setting, "open");
+  now = new Date("2026-11-01T05:59:50Z"); // October in Boise.
+  billing.firstPeriodStart = Date.parse("2026-11-01T06:00:10Z") / 1000;
+  await join(1, tierId);
+  now = new Date("2026-11-01T06:01:00Z");
+  billing.markPaid("in_initial");
+  await c.reconcileInvoice("in_initial");
+  const result = await pool.query("SELECT e.month FROM grim.fulfillments f JOIN grim.editions e ON e.id=f.edition_id");
+  expect(result.rows).toEqual([{ month: "2026-10" }]);
+});
+
+it("keeps Grimm checkout open across the Boise month boundary and supports an explicit pause", async () => {
+  vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "open");
+  now = new Date("2027-03-01T06:59:45Z");
+  const quote = await quoteMembership(c, shipping, "collector", { tierId: "grimm_keeper", address: delivery });
+  const input = { requestKey: randomUUID(), consent: true, termsVersion: "sandbox-review-v1", country: "US",
+    tierId: "grimm_keeper", billingMonths: 6, shippingQuoteId: quote.id };
+  const owner = { id: "collector", email: "collector@example.invalid" };
+  const reservation = await c.reserve(owner, input);
+  expect(reservation.expires_at.getTime() - now.getTime()).toBe(45 * 60000);
+  expect(reservation.tier_snapshot.rolling_signup_at).toBe(now.toISOString());
+  expect(reservation.tier_snapshot.billing?.months).toBe(6);
+  now = new Date("2027-03-01T07:00:01Z");
+  expect((await c.reserve(owner, input)).id).toBe(reservation.id);
+  const months = await pool.query("SELECT month,state FROM grim.editions WHERE month>='2027-02' ORDER BY month");
+  expect(months.rows).toEqual([{ month: "2027-02", state: "closed" }, { month: "2027-03", state: "closed" }]);
+  await expect(quoteMembership(c, shipping, "collector", { tierId: "aceo_prints", address: delivery }))
+    .rejects.toThrow("enrollment_closed");
+  vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "paused");
+  await expect(c.reserve(owner, input)).rejects.toThrow("enrollment_closed");
+  await expect(c.materialize(reservation.id)).rejects.toThrow("enrollment_closed");
+});
+
+it.each([true, false])("scopes new renewal notices and collection to rolling signups (rolling=%s)", async (isNew) => {
+  if (isNew) vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "open");
+  const member = await firstPaid(6);
+  vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "paused");
+  const cycle = await renewal(member);
+  vi.stubEnv("GRIM_TEST_EMAIL", "sink@example.invalid");
+  vi.stubEnv("RESEND_API_KEY", "re_fixture");
+  vi.stubEnv("RESEND_FROM_EMAIL", "test@example.invalid");
+  const sent = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify({ id: "email_fixture" }), { status: 200 }));
+  try {
+    const { drainOutbox } = await import("../../lib/grimmunity/outbox");
+    await drainOutbox(pool, "sandbox", true, { scope: "rolling" });
+    expect(sent).toHaveBeenCalledTimes(isNew ? 1 : 0);
+    await delivered(cycle);
+    now = new Date(cycle.charge_at!);
+    await runManagedMember(c, shipping, member, false);
+    expect(billing.payCalls).toBe(isNew ? 1 : 0);
+  } finally {
+    sent.mockRestore();
+  }
+});
+
+it("pauses new ACEO quotes and checkouts independently of Grimm enrollment", async () => {
+  vi.stubEnv("ACEO_ROLLING_MEMBERSHIPS", "open");
+  vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "paused");
+  now = new Date("2027-03-01T06:59:45Z");
+  const owner = { id: "collector", email: "collector@example.invalid" };
+  const quote = await quoteMembership(c, shipping, owner.id, { tierId: "aceo_originals", address: delivery });
+  const input = { requestKey: randomUUID(), consent: true, termsVersion: "sandbox-review-v1",
+    country: "US", tierId: "aceo_originals", billingMonths: 6, shippingQuoteId: quote.id };
+  const reservation = await c.reserve(owner, input);
+  now = new Date("2027-03-01T07:00:01Z");
+  expect((await c.reserve(owner, input)).id).toBe(reservation.id);
+  expect(reservation.tier_snapshot.billing?.months).toBe(6);
+  vi.stubEnv("ACEO_ROLLING_MEMBERSHIPS", "paused");
+  vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "open");
+  await expect(quoteMembership(c, shipping, owner.id, { tierId: "aceo_prints", address: delivery }))
+    .rejects.toThrow("enrollment_closed");
+  await expect(c.reserve(owner, input)).rejects.toThrow("enrollment_closed");
+  await expect(c.materialize(reservation.id)).rejects.toThrow("enrollment_closed");
+  await expect(quoteMembership(c, shipping, owner.id, { tierId: "grimm_keeper", address: delivery }))
+    .resolves.toHaveProperty("id");
+});
+
+async function deliverAceoTestMail() {
+  vi.stubEnv("RESEND_API_KEY", "re_fixture");
+  vi.stubEnv("RESEND_FROM_EMAIL", "sender@example.invalid");
+  const messages: { subject: string; text: string; to: string[] }[] = [];
+  const provider = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    messages.push(JSON.parse(String(init?.body)));
+    return Response.json({ id: randomUUID() });
+  });
+  try {
+    vi.stubEnv("GRIM_TEST_EMAIL", "owners@example.invalid");
+    await deliverStaffSignups(pool, "sandbox");
+    vi.stubEnv("GRIM_TEST_EMAIL", "buyer@example.invalid");
+    await drainOutbox(pool, "sandbox", true, { scope: "rolling" });
+    return messages;
+  } finally {
+    provider.mockRestore();
+  }
+}
+
+const aceoCases = (["aceo_prints", "aceo_originals"] as const).flatMap(tierId =>
+  ([1, 6, 12] as const).map(months => ({ tierId, months })));
+
+it.each(aceoCases)("delivers one owner notice and one buyer receipt for a paid $months-month $tierId signup", async ({ tierId, months }) => {
+  vi.stubEnv("ACEO_ROLLING_MEMBERSHIPS", "open");
+  vi.stubEnv("GRIM_CUSTOMER_PURCHASE_EMAILS_FROM", "2026-11-01T00:00:00Z");
+  vi.stubEnv("ACEO_PURCHASE_EMAILS_FROM", "2026-11-02T18:00:00Z");
+  await join(months, tierId);
+  expect(await deliverAceoTestMail()).toEqual([]);
+  billing.markPaid("in_initial");
+  await c.reconcileInvoice("in_initial");
+  await c.reconcileInvoice("in_initial");
+  const messages = await deliverAceoTestMail();
+  const tier = tierId === "aceo_prints" ? "ACEO Prints" : "ACEO Originals";
+  const term = months === 1 ? "monthly" : `${months} months prepaid`;
+  expect(messages).toHaveLength(2);
+  expect(messages[0].subject).toContain(`New paid membership: ${tier} (${term})`);
+  expect(messages[0].to).toContain("owners@example.invalid");
+  expect(messages[1].subject).toContain(`Payment confirmed: ${tier} (${term})`);
+  expect(messages[1].to).toContain("buyer@example.invalid");
+  expect(messages[1].text).toContain(`Membership: ${tier}\nBilling term: ${term}`);
+  expect(await deliverAceoTestMail()).toEqual([]);
+});
+
+it.each([true, false])("skips a purchase paid before ACEO activation, already queued=%s", async (queued) => {
+  vi.stubEnv("ACEO_ROLLING_MEMBERSHIPS", "open");
+  vi.stubEnv("GRIM_CUSTOMER_PURCHASE_EMAILS_FROM", "2026-11-01T00:00:00Z");
+  await join(6, "aceo_originals");
+  billing.markPaid("in_initial");
+  if (queued) await c.reconcileInvoice("in_initial");
+  vi.stubEnv("ACEO_PURCHASE_EMAILS_FROM", "2026-11-02T18:00:01Z");
+  now = new Date("2026-11-03T18:00:00Z");
+  await c.reconcileInvoice("in_initial");
+  expect(await deliverAceoTestMail()).toEqual([]);
+  expect((await pool.query("SELECT id FROM grim.fulfillments")).rowCount).toBe(1);
+});
+
+it("confirms a verified, paid ACEO signup when staff need to review its first delivery", async () => {
+  vi.stubEnv("ACEO_ROLLING_MEMBERSHIPS", "open");
+  vi.stubEnv("GRIM_CUSTOMER_PURCHASE_EMAILS_FROM", "2026-11-01T00:00:00Z");
+  vi.stubEnv("ACEO_PURCHASE_EMAILS_FROM", "2026-11-02T18:00:00Z");
+  await join(12, "aceo_prints");
+  await pool.query("UPDATE grim.editions SET state='vaulted' WHERE month='2026-11'");
+  billing.markPaid("in_initial");
+  await c.reconcileInvoice("in_initial");
+  expect((await pool.query("SELECT id FROM grim.fulfillments")).rowCount).toBe(0);
+  const messages = await deliverAceoTestMail();
+  expect(messages).toHaveLength(2);
+  expect(messages[1].text).toContain("ACEO Prints");
+  expect(messages[1].text).toContain("Your first delivery is under review.");
 });

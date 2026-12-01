@@ -8,6 +8,7 @@ export type LiveShow = {
   startsAt: string | null;
   href: string;
   description: string;
+  thumbnailUrl?: string;
 };
 
 export type LiveSchedule = { shows: LiveShow[]; syncedAt: string | null };

@@ -19,7 +19,7 @@ import { Logo } from "@/components/logo";
 import { siteNavigation } from "@/lib/site-content";
 import { cn } from "@/lib/utils";
 
-export function SiteHeader() {
+export function SiteHeader({ showCart = false }: { showCart?: boolean }) {
   const pathname = usePathname();
   return (
     <header className="sticky top-0 z-20 border-b border-border/70 bg-background/95 backdrop-blur-xl">
@@ -52,7 +52,7 @@ export function SiteHeader() {
         </nav>
         <div className="flex items-center gap-3">
           <SearchBar className="hidden md:block" />
-          <Cart />
+          {showCart && <Cart />}
         </div>
       </div>
     </header>

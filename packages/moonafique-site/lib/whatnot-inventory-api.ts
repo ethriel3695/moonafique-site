@@ -20,7 +20,7 @@ export class WhatnotInventoryError extends Error {
   }
 }
 
-export async function fetchWhatnotInventory(token: string, fetcher: typeof fetch = fetch): Promise<ShowcaseInventory> {
+export async function openWhatnotInventory(token: string, fetcher: typeof fetch = fetch) {
   if (!token || /\s/.test(token)) throw new WhatnotInventoryError("configuration");
   const signal = AbortSignal.timeout(10_000);
   async function read(path: string) {
@@ -46,21 +46,17 @@ export async function fetchWhatnotInventory(token: string, fetcher: typeof fetch
   if (!user.success) throw new WhatnotInventoryError("response");
   if (user.data.username.toLowerCase() !== "moonafique") throw new WhatnotInventoryError("account");
 
-  const editions: ShowcaseInventory["editions"] = {};
-  for (const mapping of monthlyProductMappings) {
-    const product = z.object({ id: z.string(), title: z.string() }).safeParse(await read(`/products/${mapping.productId}`));
-    if (!product.success) throw new WhatnotInventoryError("response");
-    if (product.data.id !== mapping.productId || product.data.title.trim().toLowerCase() !== mapping.title.toLowerCase()) throw new WhatnotInventoryError("product");
+  async function availableQuantity(productId: string) {
     const quantities = new Map<string, number>();
     let cursor: string | null = null;
     const visited = new Set<string>();
     for (let page = 0; page < 10; page++) {
       const params = new URLSearchParams({ limit: "50" });
       if (cursor) params.set("cursor", cursor);
-      const result = pageSchema.safeParse(await read(`/products/${mapping.productId}/variants?${params}`));
+      const result = pageSchema.safeParse(await read(`/products/${productId}/variants?${params}`));
       if (!result.success) throw new WhatnotInventoryError("response");
       for (const variant of result.data.data) {
-        if (variant.product_id !== mapping.productId || quantities.has(variant.id)) throw new WhatnotInventoryError("response");
+        if (variant.product_id !== productId || quantities.has(variant.id)) throw new WhatnotInventoryError("response");
         quantities.set(variant.id, variant.inventory.available_quantity);
       }
       cursor = result.data.next_cursor;
@@ -72,7 +68,19 @@ export async function fetchWhatnotInventory(token: string, fetcher: typeof fetch
     const total = [...quantities.values()].reduce((sum, quantity) => sum + quantity, 0);
     if (total > 2_147_483_647) throw new WhatnotInventoryError("response");
     // A product without variants has no readable stock; it is NOT sold out.
-    editions[mapping.edition] = quantities.size ? total : null;
+    return quantities.size ? total : null;
+  }
+  return { read, availableQuantity };
+}
+
+export async function fetchWhatnotInventory(token: string, fetcher: typeof fetch = fetch): Promise<ShowcaseInventory> {
+  const { read, availableQuantity } = await openWhatnotInventory(token, fetcher);
+  const editions: ShowcaseInventory["editions"] = {};
+  for (const mapping of monthlyProductMappings) {
+    const product = z.object({ id: z.string(), title: z.string() }).safeParse(await read(`/products/${mapping.productId}`));
+    if (!product.success) throw new WhatnotInventoryError("response");
+    if (product.data.id !== mapping.productId || product.data.title.trim().toLowerCase() !== mapping.title.toLowerCase()) throw new WhatnotInventoryError("product");
+    editions[mapping.edition] = await availableQuantity(mapping.productId);
   }
   return { editions, syncedAt: new Date().toISOString() };
 }

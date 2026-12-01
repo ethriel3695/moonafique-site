@@ -1,9 +1,9 @@
+import { WhatnotReviews } from "@/components/whatnot-reviews";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Palette, Moon, Shapes } from "lucide-react";
 import { Hero } from "@/components/hero";
 import { MadeAtMoonafique } from "@/components/made-at-moonafique";
-import { Testimonials } from "@/components/testimonials";
 import { FAQ } from "@/components/faq";
 import { EmailSignupForm } from "@/components/email-signup-form";
 import { socialLinks, whatnotUrl } from "@/lib/site-content";
@@ -13,23 +13,23 @@ const collections = [
   {
     name: "Grimms & their worlds",
     description:
-      "Meet the characters, explore past editions, and find out about our monthly Grimm memberships.",
+      "Meet the Grimms and their pets. You can see past editions here or pick a membership and get a new Grimm each month.",
     href: "/grimmunity",
     link: "Explore Grimmunity",
     icon: Moon,
   },
   {
-    name: "Original art, up close",
+    name: "Our little art cards",
     description:
-      "ACEOs are artworks measuring 2.5 by 3.5 inches. Discover our original art and monthly print and original-art memberships.",
+      "We call these little cards ACEOs. Each one measures 2.5 by 3.5 inches. You can collect prints or get one of our originals.",
     href: "/aceos",
     link: "Explore ACEO memberships",
     icon: Palette,
   },
   {
-    name: "Ideas that became things",
+    name: "Our bigger projects",
     description:
-      "A glowing battle bot. A horned lyre. A whole scene built piece by piece. Take a look through our finished projects.",
+      "We made a battle bot that glows and a horned lyre you can actually play. Here’s how they turned out.",
     href: "/creations",
     link: "Visit the showcase",
     icon: Shapes,
@@ -39,10 +39,12 @@ const collections = [
 export function Homepage({
   catalog,
   newsletter,
+  stripeShop = false,
   initialNow = new Date().toISOString(),
 }: {
   catalog: ReactNode;
   newsletter?: ReactNode;
+  stripeShop?: boolean;
   initialNow?: string;
 }) {
   return (
@@ -57,11 +59,8 @@ export function Homepage({
         className="scroll-mt-24 border-y border-border/70 bg-surface/70 px-5 py-14 sm:px-8 sm:py-16"
       >
         <div className="mx-auto max-w-screen-xl">
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">
-            Find a thread to follow
-          </p>
           <h2 id="collections-title" className="mt-4 text-4xl sm:text-5xl">
-            There’s a story in every collection.
+            What we make
           </h2>
           <div className="mt-9 grid gap-5 md:grid-cols-3">
             {collections.map(
@@ -91,9 +90,7 @@ export function Homepage({
             )}
           </div>
           <p className="mt-5 text-sm leading-6 text-muted-foreground">
-            Membership pages show the current offers and enrollment status.
-            Looking for an individual piece? Browse the shop or find us live on
-            Whatnot.
+            Looking for just one piece? <Link href="#shop" className="font-semibold text-primary underline underline-offset-4">Take a look in our shop</Link> or come say hi at a Whatnot show.
           </p>
         </div>
       </section>
@@ -105,7 +102,7 @@ export function Homepage({
           href="/creations"
           className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline underline-offset-4"
         >
-          More from the Moonafique showcase{" "}
+          See more of our projects{" "}
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </div>
@@ -120,11 +117,12 @@ export function Homepage({
               The shop
             </p>
             <h2 id="shop-title" className="mt-4 text-4xl sm:text-5xl">
-              Something for your collection.
+              {stripeShop ? "Shop our prints" : "Featured on Whatnot"}
             </h2>
             <p className="mt-4 text-lg leading-8 text-muted-foreground">
-              Browse the current shop selection. Each listing shows its
-              availability, price, and whether it’s printed to order.
+              {stripeShop
+                ? "Each listing tells you the price and whether we have one ready or need to print it for you."
+                : "See something you like? The Whatnot listing has the price and tells you if it’s still available."}
             </p>
           </div>
           {catalog}
@@ -142,20 +140,14 @@ export function Homepage({
       >
         <div className="mx-auto grid max-w-screen-xl gap-10 lg:grid-cols-[1fr_1.1fr]">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#d6b9eb]">
-              Beyond the finished piece
-            </p>
             <h2
               id="follow-title"
               className="mt-5 text-4xl leading-tight sm:text-5xl"
             >
-              See what happens
-              <br />
-              at the worktable.
+              Come hang out with us
             </h2>
             <p className="mt-5 max-w-lg text-lg leading-8 text-[#e3d6ec]">
-              Paint in progress, details you might have missed, and the
-              occasional experiment. Follow the work as it takes shape.
+              Jess hosts our Whatnot shows. Drop into the chat and say hi, or come find us on Discord between shows. We love seeing where your Grimms end up.
             </p>
             <a
               href={whatnotUrl}
@@ -196,7 +188,7 @@ export function Homepage({
           </nav>
         </div>
       </section>
-      <Testimonials />
+      <WhatnotReviews />
       <FAQ />
       <section
         id="newsletter"
@@ -209,16 +201,15 @@ export function Homepage({
               Moonafique, in your inbox
             </p>
             <h2 id="newsletter-title" className="mt-4 text-4xl sm:text-5xl">
-              Keep an eye on what’s next.
+              Want a heads-up about our next show?
             </h2>
             <p className="mb-7 mt-5 text-lg leading-8">
-              New work, collection stories, and upcoming shows. Occasional notes
-              from the Moonafique studio.
+              Every so often we’ll email you a show date, a look at a new Grimm, or a piece of art we’ve been working on.
             </p>
           </div>
           {newsletter ?? <EmailSignupForm />}
           <p className="mx-auto mt-4 max-w-xl text-center text-sm leading-6">
-            A little Moonafique in your inbox. Unsubscribe whenever you like.{" "}
+            Unsubscribe whenever you like.{" "}
             <Link href="/privacy" className="underline underline-offset-4">
               Privacy policy
             </Link>

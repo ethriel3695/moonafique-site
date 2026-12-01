@@ -13,8 +13,8 @@ export default function AboutPage() {
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Meet the Moonafique team</p>
         <h1 className="mt-5 text-4xl leading-tight sm:text-6xl">A little imagination.<br />A whole lot of us.</h1>
-        <p className="mt-6 text-lg leading-8 text-muted-foreground">Moonafique is a family-run creative studio working across 3D-printed collectibles, hand-painted pieces, and original miniature art.</p>
-        <p className="mt-4 text-lg leading-8 text-muted-foreground">Some projects begin with a character. Others start with a color, a story, or a “what if?” Meet the people who help bring those ideas to life.</p>
+        <p className="mt-6 text-lg leading-8 text-muted-foreground">We’re Jess and Reuben. A used 3D printer got us started, and these days you’ll find our kids and extended family painting Grimms and making art cards with us.</p>
+        <p className="mt-4 text-lg leading-8 text-muted-foreground">Each of us picked what we wanted to share here. Choose a name below to meet the person behind the work.</p>
         <div className="mt-7 flex flex-wrap gap-3">
           <Button asChild><a href="#team">Meet the team</a></Button>
           <Button asChild variant="outline"><Link href="/customs">Discuss a custom idea</Link></Button>
@@ -27,8 +27,8 @@ export default function AboutPage() {
     </div>
     <TeamSpotlight />
     <section className="rounded-3xl bg-secondary/50 p-7 sm:p-10" aria-labelledby="studio-work-title">
-      <h2 id="studio-work-title" className="font-display text-3xl">Made, checked, and shared by us.</h2>
-      <p className="mt-4 max-w-3xl text-lg leading-8 text-muted-foreground">We print, paint, check, and pack the work ourselves. From 2.5-by-3.5-inch ACEOs to custom creations that need considerably more room, we love the details that make a piece worth looking at again.</p>
+      <h2 id="studio-work-title" className="font-display text-3xl">From our table to yours</h2>
+      <p className="mt-4 max-w-3xl text-lg leading-8 text-muted-foreground">We print, paint, check, and pack the pieces ourselves. If you’ve only seen our little art cards, take a look at the 38-inch carp we made. That one took up a bit more room.</p>
       <div className="mt-6 flex flex-wrap gap-3"><Button asChild><Link href="/creations">Explore our creations</Link></Button><Button asChild variant="outline"><Link href="/live-shows">Join a live show</Link></Button></div>
     </section>
   </div>;

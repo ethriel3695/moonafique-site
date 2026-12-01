@@ -1,7 +1,8 @@
+import { deliverStaffSignups } from "./staff-signup-mail";
 import type Stripe from "stripe";
 import { after, NextResponse } from "next/server";
 import { database } from "./db";
-import { drainOutbox } from "./outbox";
+import { automaticMailScope, drainOutbox } from "./outbox";
 import { club } from "./runtime";
 import { grimMode } from "./runtime";
 import { grimStripe } from "./stripe-gateway";
@@ -37,9 +38,14 @@ export async function grimWebhook(request: Request) {
   }
   try {
     await processGrimEvent(event);
-    if (process.env.GRIM_SEND_EMAILS === "approved") {
+    if (handledEvents.has(event.type)) after(async () => {
+      try { await deliverStaffSignups(database(), grimMode()); }
+      catch { console.error("Membership signup staff notices need attention."); }
+    });
+    const scope = automaticMailScope();
+    if (scope && handledEvents.has(event.type)) {
       after(async () => {
-        try { await drainOutbox(database(), grimMode(), true, { limit: 5, deadline: Date.now() + 20_000 }); }
+        try { await drainOutbox(database(), grimMode(), true, { scope, limit: 5, deadline: Date.now() + 20_000 }); }
         catch { console.error("Grimmunity notification delivery remains pending for retry."); }
       });
     }

@@ -41,7 +41,8 @@ export async function receiveNoticeDelivery(
   const parsed = receipt.safeParse(verified);
   if (!parsed.success) throw new ClubError("invalid_webhook", 400);
   const event = parsed.data;
-  const messageId = event.data.tags?.grim_outbox;
+  const staffId = event.data.tags?.grim_staff_signup;
+  const messageId = staffId ?? event.data.tags?.grim_outbox;
   if (
     event.data.tags?.grim_mode !== mode ||
     !messageId ||
@@ -59,6 +60,18 @@ export async function receiveNoticeDelivery(
   if (happened > now) throw new ClubError("invalid_webhook", 400);
   // The first verified delivery starts the seven-day clock. Duplicate or
   // reordered receipts cannot move it earlier, or clear a failure/complaint.
+  if (staffId) {
+    const result = await pool.query(
+      `UPDATE grim.staff_signup_notices SET
+       delivered_at=CASE WHEN $3 THEN delivered_at ELSE COALESCE(delivered_at,$4) END,
+       delivery_failed_at=CASE WHEN $3 THEN COALESCE(delivery_failed_at,$4) ELSE delivery_failed_at END
+       WHERE mode=$1 AND provider_id=$2 AND id=$5 RETURNING id`,
+      [mode, event.data.email_id, failed, now, staffId],
+    );
+    if (!result.rowCount) throw new ClubError("delivery_receipt_pending", 503);
+    if (failed) console.error("A membership staff email could not be delivered.");
+    return;
+  }
   const result = await pool.query(
     `UPDATE grim.outbox SET
     delivered_at=CASE WHEN $3 THEN delivered_at ELSE COALESCE(delivered_at,$4) END,

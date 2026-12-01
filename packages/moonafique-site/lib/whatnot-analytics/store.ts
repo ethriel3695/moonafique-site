@@ -8,7 +8,7 @@ import { normalizeDaily, normalizeLedger, normalizeShows, reportTypes, type Anal
 
 export type Refresh = { id: string; status: "requesting" | "pending" | "ready" | "failed"; seller_id: string; currency: string; coverage_start: Date; coverage_end: Date; requested_at: Date; finished_at: Date | null; report_ids: Partial<Record<ReportType, string>>; error_code: string | null };
 export async function migrateAnalytics(pool: Pool) {
-  const migrations = await Promise.all(["001_private_reports.sql", "002_job_costs.sql"].map(file => readFile(path.join(process.cwd(), "db/whatnot-analytics", file), "utf8")));
+  const migrations = await Promise.all(["001_private_reports.sql", "002_job_costs.sql", "003_live_orders.sql", "004_sale_photos.sql"].map(file => readFile(path.join(process.cwd(), "db/whatnot-analytics", file), "utf8")));
   await transaction(pool, async db => {
     await db.query("SELECT pg_advisory_xact_lock(hashtext('whatnot:analytics-migration'))");
     await db.query("CREATE SCHEMA IF NOT EXISTS whatnot_private");

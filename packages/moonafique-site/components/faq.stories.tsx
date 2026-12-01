@@ -32,3 +32,10 @@ export const OpensAnswer: Story = {
     await expect(shippingAnswer).toBeVisible();
   },
 };
+
+export const Materials: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'What materials do you use for your 3D prints?' }));
+    await expect(canvas.getByText(/we print most of our pieces with PLA or PETG/i)).toBeVisible();
+  },
+};

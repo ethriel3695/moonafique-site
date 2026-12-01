@@ -36,6 +36,7 @@ export function CreationsShowcase({
   headingLevel?: 1 | 2;
 }) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
+  const PieceHeading = headingLevel === 1 ? "h2" : "h3";
   return (
     <section
       id="showcase"
@@ -51,12 +52,11 @@ export function CreationsShowcase({
                 The Moonafique showcase
               </p>
               <Heading id="creations-title" className="mt-5 text-4xl leading-[1.15] sm:text-5xl lg:text-6xl">
-                Imagination, made real.
+                A few things we’ve made
               </Heading>
             </div>
             <p className="max-w-sm text-base leading-7 text-[#d3c8d9]">
-              Glowing battle bots, tiny worlds, and characters with personality.
-              Take a closer look at a few of our favorite creations.
+              Turn out the lights on some of these and you’ll see a whole other side of them. We took photos both ways so you can see what we mean.
             </p>
           </div>
 
@@ -79,9 +79,9 @@ export function CreationsShowcase({
                   <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[#d6b9eb]">
                     {creation.month} <span className="px-1" aria-hidden="true">/</span> Print Wars
                   </p>
-                  <h3 id={`${creation.id}-showcase-title`} className="mt-3 text-[1.65rem] leading-tight lg:text-3xl">
+                  <PieceHeading id={`${creation.id}-showcase-title`} className="mt-3 text-[1.65rem] leading-tight lg:text-3xl">
                     {creation.title}
-                  </h3>
+                  </PieceHeading>
                   {creation.note && <p className="mt-3 w-fit rounded-full border border-[#d6b9eb]/30 bg-[#d6b9eb]/10 px-3 py-1.5 text-xs leading-5 text-[#e4cfee]">{creation.note}</p>}
                   <p className="mt-3 text-sm leading-6 text-[#d3c8d9]">{creation.description}</p>
                   {creation.hallOfFame && <a href={creation.hallOfFame.href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#eee1f4] underline underline-offset-4">
@@ -110,7 +110,7 @@ export function CreationsShowcase({
           </div>
           <div className="flex flex-col justify-center px-6 py-8 sm:p-9 lg:px-12 lg:py-10">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#526457]">Custom creations</p>
-            <h3 id="custom-carp-title" className="mt-3 text-3xl leading-tight sm:text-4xl">{customCarpCreation.title}</h3>
+            <PieceHeading id="custom-carp-title" className="mt-3 text-3xl leading-tight sm:text-4xl">{customCarpCreation.title}</PieceHeading>
             <p className="mt-4 max-w-lg text-sm leading-7 text-[#534b45]">{customCarpCreation.description}</p>
             <dl className="mt-6 flex gap-8 border-y border-[#2e2826]/15 py-4 sm:gap-12">
               <div>

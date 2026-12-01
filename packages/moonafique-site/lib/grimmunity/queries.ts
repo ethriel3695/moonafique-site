@@ -1,4 +1,5 @@
-import type { Tier, TierAvailability } from "./tiers";
+import { rollingEnrollment, signupEdition } from "./rolling-enrollment";
+import type { ClubId, Tier, TierAvailability } from "./tiers";
 import { tierAvailability } from "./capacity";
 import { database, one } from "./db";
 import { grimMode } from "./runtime";
@@ -44,7 +45,7 @@ export type AccountView = {
   orders: OrderView[];
   exceptions: ExceptionView[];
 };
-export async function publicOffer() {
+export async function publicOffer(clubId: ClubId = "grimm") {
   if (!process.env.GRIM_DATABASE_URL)
     return {
       program: undefined,
@@ -77,7 +78,8 @@ export async function publicOffer() {
       const { club } = await import("./runtime");
       await expireInitialPayments(club(), 1);
     }
-    const edition =
+    const rolling = rollingEnrollment(clubId) && program?.enabled && (mode !== "live" || !!program.approved_at);
+    const edition = rolling ? await signupEdition(db, program, now, true) :
       editions.find(
         (e) =>
           e.state === "open" &&
@@ -93,6 +95,7 @@ export async function publicOffer() {
         : {};
     return {
       program,
+      signupEdition: rolling ? edition : undefined,
       editions,
       unavailable: false,
       availability,

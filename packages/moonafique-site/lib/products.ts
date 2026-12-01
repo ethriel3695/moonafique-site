@@ -1,5 +1,5 @@
 import { Product, ProductListResponse, ProductWithPrice } from '@/lib/schema';
-import { stripe } from '@/lib/stripe';
+import { stripeStorefrontEnabled } from './storefront-mode';
 import Stripe from 'stripe';
 import { isOneTimeProduct } from './catalog-policy';
 
@@ -10,6 +10,7 @@ export async function getProducts(
   }
 ): Promise<ProductListResponse | undefined> {
   try {
+    if (!stripeStorefrontEnabled) return { data: [], has_more: false };
     const { search } = options;
     const products = await listAllActiveProducts();
 
@@ -66,6 +67,8 @@ export async function getProducts(
 
 export async function getProduct(id: string): Promise<ProductWithPrice | null> {
   try {
+    if (!stripeStorefrontEnabled) return null;
+    const { stripe } = await import('./stripe');
     const product = await stripe.products.retrieve(id, {
       expand: ['default_price'],
     });
@@ -77,6 +80,7 @@ export async function getProduct(id: string): Promise<ProductWithPrice | null> {
 }
 
 async function listAllActiveProducts(): Promise<Stripe.Product[]> {
+  const { stripe } = await import('./stripe');
   const products: Stripe.Product[] = [];
   let startingAfter: string | undefined;
 

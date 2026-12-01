@@ -1,3 +1,5 @@
+import { drainOutbox, purchaseReceiptCutoff } from "@/lib/grimmunity/outbox";
+import { deliverStaffSignups } from "@/lib/grimmunity/staff-signup-mail";
 import { database } from "@/lib/grimmunity/db";
 import { grimMode } from "@/lib/grimmunity/runtime";
 import { requireStaff, sameOrigin } from "@/lib/grimmunity/http";
@@ -15,6 +17,13 @@ async function run() {
 }
 export async function GET(request: Request) {
   if (!workerAuthorized(request.headers.get("authorization"))) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  // This cron runs twelve hours apart from the membership worker, inside the provider retry window.
+  if (purchaseReceiptCutoff()) {
+    try { await drainOutbox(database(), grimMode(), true, { scope: "purchases", limit: 5, deadline: Date.now() + 3_000 }); }
+    catch { console.error("Membership purchase confirmations are pending retry."); }
+  }
+  try { await deliverStaffSignups(database(), grimMode(), Date.now() + 5_000); }
+  catch { console.error("Membership signup staff notices need attention."); }
   try { return await run(); } catch (error) { return customFailure(error); }
 }
 export async function POST(request: Request) {

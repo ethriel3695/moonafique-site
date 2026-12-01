@@ -7,6 +7,7 @@ vi.mock("@/lib/whatnot-analytics/store", () => ({ readAnalytics: state.read, sta
 vi.mock("next/navigation", () => ({ notFound: () => { throw Error("NOT_FOUND"); } }));
 import { POST } from "../../app/admin/whatnot/refresh/route";
 import { GET } from "../../app/admin/whatnot/export/route";
+import PackingPage from "../../app/admin/whatnot/packing/page";
 import Page from "../../app/admin/whatnot/page";
 const request = (body = '{"action":"start"}', origin = "https://example.invalid") => new Request("https://example.invalid/admin/whatnot/refresh", { method: "POST", headers: { origin }, body });
 beforeEach(() => {
@@ -21,6 +22,7 @@ it("rejects anonymous and ordinary members before touching reports or storage", 
     state.user = user;
     expect((await POST(request())).status).toBe(user ? 403 : 401);
     expect((await GET(new Request("https://example.invalid/admin/whatnot/export?kind=ledger"))).status).toBe(user ? 403 : 401);
+    await expect(PackingPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("NOT_FOUND");
     await expect(Page({ searchParams: Promise.resolve({}) })).rejects.toThrow("NOT_FOUND");
   }
   expect(state.database).not.toHaveBeenCalled(); expect(state.read).not.toHaveBeenCalled(); expect(state.start).not.toHaveBeenCalled();

@@ -28,10 +28,10 @@ describe("server-rendered show experience", () => {
   it("handles empty schedules and unavailable connections with useful profile links", () => {
     const empty = render({ shows: [], syncedAt: initialNow });
     expect(empty).toContain("There’s more to come.");
-    expect(empty).toContain("More dates will appear");
+    expect(empty).toContain("We’ll add more dates here as we book them.");
     const unavailable = render({ shows: [], syncedAt: null });
     expect(unavailable).toContain("Meet us on Whatnot.");
-    expect(unavailable).toContain("schedule is temporarily unavailable");
+    expect(unavailable).toContain("We couldn’t load the dates here.");
     expect(unavailable).toContain("Follow Moonafique on Whatnot");
   });
 

@@ -19,7 +19,7 @@ const cachedSchedule = unstable_cache(async () => {
     }).finally(() => { pending = undefined; });
   }
   return pending;
-}, ["whatnot-public-schedule-v3", connection], { revalidate: scheduleRefreshSeconds });
+}, ["whatnot-public-schedule-v4", connection], { revalidate: scheduleRefreshSeconds });
 
 export async function getLiveSchedule(): Promise<LiveSchedule> {
   if (!token) return emptySchedule;

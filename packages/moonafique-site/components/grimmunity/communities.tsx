@@ -14,13 +14,12 @@ export function CommunitiesView() {
           Moonafique memberships
         </p>
         <h1 className="text-5xl leading-[1.08] sm:text-6xl">
-          Find your kind
+          What would you like
           <br />
-          of collection.
+          in the mail?
         </h1>
         <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground">
-          Collectible characters and original art, with something new each
-          month. Choose the collection you want to spend more time with.
+          Every month we pack up Grimms and little art cards to send to our members. If you’ve been eyeing the Grimms on our shows, start with Grimmunity. If you’re here for the art, take a look at our ACEOs.
         </p>
       </header>
       <div className="grid gap-7 lg:grid-cols-2">
@@ -39,8 +38,8 @@ export function CommunitiesView() {
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[.18em]">
                     {grimm
-                      ? "A growing cast of characters"
-                      : "Original art on a smaller scale"}
+                      ? "For the Grimm collectors"
+                      : "For the art card collectors"}
                   </p>
                   <h2 className="mt-3 text-4xl sm:text-5xl">{name}</h2>
                 </div>
@@ -53,8 +52,8 @@ export function CommunitiesView() {
               <div className="flex flex-1 flex-col p-7 sm:p-9">
                 <p className="max-w-md leading-7 text-muted-foreground">
                   {grimm
-                    ? "Mystery Grimms with accessories and matching pets, or Grimmoire Collection characters with exclusive painted finishes. Meet the next addition to your collection."
-                    : "Two prints or one original artwork each month. ACEOs measure just 2.5 by 3.5 inches: small enough to collect, with plenty to look at."}
+                    ? "With The Grimm Path, we surprise you with a Grimm in a gradient or two-toned jacket, accessories, and two different pets. Grimmoire Collection includes a custom-painted Grimm unique to this subscription and a custom-painted pet. These membership Grimms are separate from the Grimm of the Month."
+                    : "We make art on cards the size of a trading card (2.5 by 3.5 inches). With ACEO Prints, you get two different PRINTS of original art by the Moonafique family each month. Choose ACEO Originals for one original each month."}
                 </p>
                 <dl className="my-7 divide-y divide-border border-y border-border">
                   {membershipTiers
@@ -97,16 +96,14 @@ export function CommunitiesView() {
         <PackageCheck aria-hidden className="size-6 shrink-0 text-primary" />
         <div>
           <h2 id="collect-together" className="text-2xl">
-            Room for both?
+            Want to collect both?
           </h2>
           <p className="mt-3 max-w-3xl leading-7 text-muted-foreground">
-            You can join one Grimm membership and one ACEO membership. Each has
-            its own billing schedule, monthly shipment, and shipping charge.
-            Manage both in your account.
+            You can have one Grimm membership and one ACEO membership. We send them in separate packages. Each has its own billing schedule and shipping charge, and you can manage both in your account.
           </p>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
             Choose monthly billing or pay for six or twelve months upfront.
-            Shipping is charged for each monthly delivery.
+            You pay shipping for each monthly delivery, even when you prepay for the membership.
           </p>
         </div>
       </section>

@@ -7,6 +7,9 @@ const showSchema = z.object({
   id: z.uuid(),
   title: z.string().trim().min(1).max(2000),
   status: z.enum(["scheduled", "live", "stopped", "ended", "cancelled"]),
+  thumbnail: z.object({
+    url: z.url({ protocol: /^https$/, hostname: /^images\.whatnot\.com$/ }),
+  }).nullish().catch(null),
   visibility: z.enum(["public", "private"]),
   scheduled_start_at: z.iso.datetime().nullable(),
 });
@@ -86,6 +89,7 @@ export async function fetchWhatnotSchedule(token: string, fetcher: typeof fetch 
           // The API's `url` points to the private seller dashboard.
           href: `https://www.whatnot.com/live/${show.id}`,
           description: descriptions[series],
+          thumbnailUrl: show.thumbnail?.url,
         });
       }
       cursor = result.data.next_cursor;

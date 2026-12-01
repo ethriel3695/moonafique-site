@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { Pool } from "pg";
 import { migrate } from "../../lib/grimmunity/migrations";
 import { confirmEmail, interestConsentVersion, interestCSV, readInterestBody, registerInterest } from "../../lib/grimmunity/interest";
+import { deliverStaffSignups } from "../../lib/grimmunity/staff-signup-mail";
 import { deliverInterestConfirmations } from "../../lib/grimmunity/interest-mail";
 import { POST as startNewsletter } from "@/app/api/subscribe/route";
 import { POST as confirmFromLink } from "@/app/api/confirm-email/route";
@@ -25,7 +26,7 @@ const now = new Date();
 const submit = (data: unknown = input, ip = "192.0.2.1", at = now) => registerInterest(pool, "live", data, ip, secret, at);
 beforeAll(() => migrate(pool));
 beforeEach(async () => {
-  await pool.query("TRUNCATE grim.interest,grim.email_opt_ins,grim.interest_rate_limits CASCADE");
+  await pool.query("TRUNCATE grim.staff_signup_notices,grim.interest,grim.email_opt_ins,grim.interest_rate_limits CASCADE");
   notifications.send.mockReset().mockResolvedValue({ data: { id: "email_confirmation_fixture" }, error: null });
   notifications.activate.mockReset().mockResolvedValue(undefined);
   notifications.after.length = 0;
@@ -155,7 +156,18 @@ describe("launch interest list", () => {
     await expect(confirmEmail(pool, "live", forged, secret, activate)).rejects.toMatchObject({ status: 400 });
     await expect(confirmEmail(pool, "sandbox", token, secret, activate)).rejects.toMatchObject({ status: 400 });
     await expect(confirmEmail(pool, "live", token, secret, activate, new Date(now.getTime() + 86_400_000))).rejects.toMatchObject({ status: 400 });
-    await expect(confirmEmail(pool, "live", token, secret, activate)).resolves.toBe("launch");
+    expect((await pool.query("SELECT id FROM grim.staff_signup_notices")).rowCount).toBe(0);
+    await Promise.all([confirmEmail(pool, "live", token, secret, activate), confirmEmail(pool, "live", token, secret, activate)]);
+    expect((await pool.query("SELECT id FROM grim.staff_signup_notices")).rowCount).toBe(1);
+    vi.stubEnv("GRIM_STAFF_NOTIFICATION_EMAIL", "owners@example.invalid");
+    notifications.send.mockRejectedValueOnce(new Error("retry"));
+    await deliverStaffSignups(pool, "live");
+    vi.stubEnv("GRIM_STAFF_NOTIFICATION_EMAIL", "changed@example.invalid");
+    await Promise.all([deliverStaffSignups(pool, "live"), deliverStaffSignups(pool, "live")]);
+    expect(notifications.send).toHaveBeenCalledTimes(3);
+    expect(notifications.send.mock.calls[1]).toEqual(notifications.send.mock.calls[2]);
+    expect(notifications.send.mock.calls[2][0]).toMatchObject({ to: "owners@example.invalid", subject: "New confirmed membership interest" });
+    expect((await pool.query("SELECT state FROM grim.staff_signup_notices")).rows).toEqual([{ state: "sent" }]);
     expect(activate).not.toHaveBeenCalled();
     expect((await pool.query("SELECT * FROM grim.email_opt_ins WHERE confirmed_at IS NOT NULL")).rowCount).toBe(1);
   });
@@ -170,6 +182,7 @@ describe("launch interest list", () => {
     const activate = vi.fn().mockResolvedValue(undefined);
     expect(await Promise.all([confirmEmail(pool, "live", token, secret, activate), confirmEmail(pool, "live", token, secret, activate)])).toEqual(["newsletter", "newsletter"]);
     expect(activate).toHaveBeenCalledExactlyOnceWith(input.email);
+    expect((await pool.query("SELECT id FROM grim.staff_signup_notices")).rowCount).toBe(0);
     expect((await pool.query("SELECT purpose FROM grim.email_opt_ins WHERE confirmed_at IS NOT NULL")).rows).toEqual([{ purpose: "newsletter" }]);
   });
   it("requires a same-site confirmation POST before sending a newsletter contact to the provider", async () => {

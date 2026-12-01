@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { one } from "./db";
 import type { Mode, Receipt } from "./model";
 import type { Grimmunity } from "./service";
-import { drainOutbox } from "./outbox";
+import { automaticMailScope, drainOutbox } from "./outbox";
 import { deliverInterestConfirmations } from "./interest-mail";
 import { runManagedMember } from "./renewals";
 import { shippoConfigured, shippoGateway } from "../shippo";
@@ -30,11 +30,12 @@ export async function runWorker(
   const workDeadline = deadline - Math.min(8_000, budgetMs / 4);
   const lease = await pool.connect();
   const lockKey = `grim:worker:${mode}`;
+  const scope = automaticMailScope();
   const result = {
     events: 0,
     members: 0,
     failures: 0,
-    emailDeliveryEnabled: process.env.GRIM_SEND_EMAILS === "approved",
+    emailDeliveryEnabled: scope !== null,
   };
   try {
     // Pin one backend for the lease even behind a transaction-pooling proxy.
@@ -54,9 +55,10 @@ export async function runWorker(
       "INSERT INTO grim.worker_status(mode,started_at) VALUES($1,now()) ON CONFLICT(mode) DO UPDATE SET started_at=now(),finished_at=NULL,result=NULL",
       [mode],
     );
-    if (result.emailDeliveryEnabled && Date.now() < workDeadline) {
+    if (scope && Date.now() < workDeadline) {
       try {
         await drainOutbox(pool, mode, true, {
+          scope,
           limit: 100,
           deadline: Math.min(workDeadline, Date.now() + 8_000),
         });
@@ -133,9 +135,9 @@ export async function runWorker(
         [member.id],
       );
     }
-    if (result.emailDeliveryEnabled && Date.now() < deadline) {
+    if (scope && Date.now() < deadline) {
       try {
-        await drainOutbox(pool, mode, true, { limit: 100, deadline });
+        await drainOutbox(pool, mode, true, { scope, limit: 100, deadline });
       } catch {
         result.failures++;
       }

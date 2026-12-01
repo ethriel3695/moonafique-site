@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   availabilityLabel,
+  clubSoldOut,
   availabilitySnapshotSchema,
   type Tier,
   type TierAvailability,
@@ -13,11 +14,13 @@ const AvailabilityContext = createContext<TierAvailability | null>(null);
 
 export function MembershipAvailability({
   initial,
+  club = "grimm",
   editionId,
   fixture = false,
   children,
 }: {
   initial: TierAvailability;
+  club?: "aceo" | "grimm";
   editionId: string | null;
   fixture?: boolean;
   children: React.ReactNode;
@@ -35,7 +38,7 @@ export function MembershipAvailability({
       if (document.visibilityState === "hidden" || busy) return;
       busy = true;
       try {
-        const response = await fetch("/api/grimmunity/availability", {
+        const response = await fetch(club === "aceo" ? "/api/grimmunity/availability?club=aceo" : "/api/grimmunity/availability", {
           cache: "no-store",
           signal: controller.signal,
         });
@@ -44,7 +47,10 @@ export function MembershipAvailability({
         if (result.editionId !== editionId) {
           setSnapshot({ initial, value: {} });
           router.refresh();
-        } else setSnapshot({ initial, value: result.availability });
+        } else {
+          setSnapshot({ initial, value: result.availability });
+          if (clubSoldOut(club, result.availability) !== clubSoldOut(club, initial)) router.refresh();
+        }
       } catch {
         // Show total capacity rather than a stale remaining count after a failed refresh.
         if (!controller.signal.aborted) setSnapshot({ initial, value: {} });
@@ -62,7 +68,7 @@ export function MembershipAvailability({
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [initial, editionId, fixture, router]);
+  }, [initial, editionId, fixture, router, club]);
   return (
     <AvailabilityContext.Provider
       value={snapshot?.initial === initial ? snapshot.value : initial}

@@ -53,7 +53,7 @@ export const MissingMediaStaysLocal: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByRole('region', { name: 'Selected work.' })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('region', { name: 'A few things we’ve made' })).not.toBeInTheDocument();
     await expect(canvas.queryByText(/local draft/i)).not.toBeInTheDocument();
   },
 };

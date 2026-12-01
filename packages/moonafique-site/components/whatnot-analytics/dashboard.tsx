@@ -11,17 +11,8 @@ const timestampLabel = (value: string) => new Date(value).toLocaleString("en-US"
 const number = (value: number | null) => value === null ? "N/A" : new Intl.NumberFormat("en-US").format(value);
 const query = (filters: DashboardFilters, extra: Record<string, string>) => new URLSearchParams({ range: filters.range, start: filters.start, end: filters.end, currency: filters.currency, view: filters.view, ...extra }).toString();
 
-export function StaffFrame({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
-    <nav aria-label="Staff tools" className="mb-7 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
-      <span className="inline-flex items-center gap-2 rounded-full bg-[#ebe4f2] px-3 py-1.5 text-xs font-bold text-primary"><LockKeyhole className="size-3.5" aria-hidden="true" />Staff workspace</span>
-      <Link href="/admin/whatnot" prefetch={false} className="font-semibold text-primary underline underline-offset-4">Whatnot business</Link>
-      <Link href="/admin/whatnot/costs" prefetch={false} className="font-semibold text-primary hover:underline">Costs & time</Link>
-      <Link href="/admin/grimmunity" prefetch={false} className="text-muted-foreground hover:underline">Membership fulfillment</Link>
-      <Link href="/admin/customs" prefetch={false} className="text-muted-foreground hover:underline">Custom requests</Link>
-    </nav>{children}
-  </div>;
-}
+export { StaffFrame } from "./staff-frame";
+import { StaffFrame } from "./staff-frame";
 function Card({ label, value, note, change, dark = false }: { label: string; value: string; note: string; change?: number | null; dark?: boolean }) {
   return <article className={`min-w-0 rounded-3xl border p-5 sm:p-6 ${dark ? "border-[#2e203d] bg-[#2e203d] text-white" : "border-border/80 bg-white"}`}>
     <h2 className={`text-sm font-semibold ${dark ? "text-[#ded0eb]" : "text-muted-foreground"}`}>{label}</h2>

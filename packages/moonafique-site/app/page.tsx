@@ -4,19 +4,30 @@ import { getProducts } from "@/lib/products";
 import { getLiveSchedule } from "@/lib/live-shows-server";
 import { LiveShowsProvider } from "@/components/live-shows-provider";
 
+import { WhatnotShop } from "@/components/whatnot-shop";
+import { getFeaturedPieces } from "@/lib/whatnot-featured-server";
+import { stripeStorefrontEnabled } from "@/lib/storefront-mode";
+
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ search?: string | string[] }> }) {
   const params = await searchParams;
   const searchQuery = (typeof params.search === "string" ? params.search : "").trim();
-  const [products, schedule] = await Promise.all([getProducts({ limit: 8, search: searchQuery }), getLiveSchedule()]);
+  const [catalog, schedule] = await Promise.all([
+    stripeStorefrontEnabled
+      ? getProducts({ limit: 8, search: searchQuery }).then(products =>
+          <ProductList key={searchQuery} initialList={products} searchQuery={searchQuery} />)
+      : getFeaturedPieces().then(pieces => <WhatnotShop pieces={pieces} searchQuery={searchQuery} />),
+    getLiveSchedule(),
+  ]);
   const newsletterPaused = process.env.GRIM_MODE === "live" && (
     process.env.NEWSLETTER_SEND_EMAILS !== "approved" ||
     !process.env.RESEND_NEWSLETTER_SEGMENT_ID
   );
   return (
     <LiveShowsProvider initialSchedule={schedule}><Homepage
-      catalog={<ProductList key={searchQuery} initialList={products} searchQuery={searchQuery} />}
+      catalog={catalog}
+      stripeShop={stripeStorefrontEnabled}
       initialNow={new Date().toISOString()}
       newsletter={newsletterPaused ? (
         <p id="newsletter-email" className="text-sm">

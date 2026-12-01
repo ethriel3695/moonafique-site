@@ -1,3 +1,4 @@
+import { queueStaffSignup } from "./staff-signup-mail";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -97,6 +98,10 @@ export async function confirmEmail(
     if (contact.confirmed_at) return contact.purpose;
     if (contact.purpose === "newsletter" && mode === "live") await activateNewsletter(contact.email);
     await db.query("UPDATE grim.email_opt_ins SET confirmed_at=$2 WHERE id=$1", [id, now]);
+    if (contact.purpose === "launch") {
+      await queueStaffSignup(db, mode, "interest", id, "New confirmed membership interest",
+        contact.email + " confirmed their email for the membership launch list. No payment was taken.");
+    }
     return contact.purpose;
   });
 }

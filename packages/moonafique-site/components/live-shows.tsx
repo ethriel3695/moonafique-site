@@ -31,9 +31,10 @@ export function NextShowCard({ initialNow, compact = false }: { initialNow: stri
   const show = featuredShow(now, schedule.shows, schedule.trustLiveStatus);
   const live = show?.status === "live" && schedule.trustLiveStatus;
   const started = show?.startsAt && Date.parse(show.startsAt) <= now.getTime();
-  const image = show?.series === "art"
-    ? { src: "/showcase/IMG_0906.jpeg", alt: "An original Moonafique dinosaur ACEO with colorful painted details." }
-    : { src: "/showcase/grim-of-the-month-august-september-october.jpg", alt: "Three painted Moonafique Grims with their matching pets." };
+  const [failedThumbnail, setFailedThumbnail] = useState<string>();
+  const thumbnail = show?.thumbnailUrl;
+  const usePoster = thumbnail && thumbnail !== failedThumbnail;
+  const sizes = compact ? "260px" : "(min-width: 1024px) 420px, 85vw";
   return (
     <section aria-labelledby={compact ? "next-show-heading" : "featured-show-heading"} className="overflow-hidden rounded-[2rem] border border-primary/20 bg-card shadow-soft">
       <div className={compact ? "grid md:grid-cols-[minmax(0,1fr)_260px]" : "grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]"}>
@@ -47,7 +48,7 @@ export function NextShowCard({ initialNow, compact = false }: { initialNow: stri
           </h2>
           {show && <p className="mt-4 text-sm font-bold text-primary"><ShowTime show={show} /></p>}
           <p className="mt-4 max-w-xl leading-7 text-muted-foreground">
-            {show?.description ?? "Find the latest shows on Whatnot and follow Moonafique for the next announcement."}
+            {show?.description ?? "Follow us on Whatnot to hear when Jess schedules the next show."}
           </p>
           {schedule.state === "stale" ? <p className="mt-3 text-sm text-muted-foreground">We’re having trouble refreshing these dates. Check Whatnot for the latest schedule.</p>
             : started && !live && <p className="mt-3 text-sm text-muted-foreground">Check Whatnot for the current show status.</p>}
@@ -60,7 +61,14 @@ export function NextShowCard({ initialNow, compact = false }: { initialNow: stri
           </div>
         </div>
         <div className={`relative items-center justify-center bg-[#17131d] p-5 sm:p-6 ${compact ? "hidden md:flex" : "flex"}`}>
-          {show?.series === "art" ? <Image src={image.src} alt={image.alt} width={1152} height={1536} sizes={compact ? "260px" : "(min-width: 1024px) 420px, 85vw"} className="aspect-square w-full max-w-[420px] rounded-2xl object-contain" /> : <GrimGroupPhoto sizes={compact ? "260px" : undefined} />}
+          {usePoster ? (
+            <Image src={thumbnail} alt={`Whatnot poster for ${show.title}`} width={420} height={420}
+              sizes={sizes} className="aspect-square w-full max-w-[420px] rounded-2xl object-contain"
+              onError={() => setFailedThumbnail(thumbnail)} />
+          ) : show?.series === "art" ? (
+            <Image src="/showcase/IMG_0906.jpeg" alt="An original Moonafique dinosaur ACEO with colorful painted details."
+              width={1152} height={1536} sizes={sizes} className="aspect-square w-full max-w-[420px] rounded-2xl object-contain" />
+          ) : <GrimGroupPhoto sizes={compact ? "260px" : undefined} />}
         </div>
       </div>
     </section>
@@ -77,7 +85,7 @@ export function ShowSchedule({ initialNow }: { initialNow: string }) {
   const remaining = shows.filter((show) => show.id !== featured?.id);
   return <section aria-labelledby="schedule-heading" className="mt-12 sm:mt-16">
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">Make a little time for something unexpected</p><h2 id="schedule-heading" className="mt-3 text-3xl sm:text-4xl">{featured ? "Coming up after that." : "More time at the live table."}</h2></div>
+      <div><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">Our show calendar</p><h2 id="schedule-heading" className="mt-3 text-3xl sm:text-4xl">{featured ? "Coming up after that." : "When can you join us?"}</h2></div>
       <a href={allShowsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary underline underline-offset-4">Full Whatnot schedule <ArrowUpRight aria-hidden="true" className="size-4" /><span className="sr-only"> (opens in a new tab)</span></a>
     </div>
     <p className="mt-4 text-sm leading-6 text-muted-foreground">All times are Mountain Time. This schedule refreshes once a day from Whatnot. For changes made today, check our full Whatnot schedule.</p>
@@ -87,7 +95,7 @@ export function ShowSchedule({ initialNow }: { initialNow: string }) {
         <div className="min-w-0"><h3 className="break-words text-2xl">{show.title}</h3><p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">{show.description}</p></div>
         <a href={show.href} target="_blank" rel="noopener noreferrer" aria-label={`View ${show.title}, ${showDate(show.startsAt!)}, on Whatnot (opens in a new tab)`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-bold text-primary hover:bg-secondary sm:col-start-2 lg:col-start-auto">View show <ArrowUpRight aria-hidden="true" className="size-4" /></a>
       </li>)}
-    </ol> : <p className="mt-6 rounded-2xl border border-border bg-surface p-6 leading-7">{schedule.state === "unavailable" ? "The schedule is temporarily unavailable here. Open our Whatnot profile for the latest shows." : "More dates will appear here as they’re scheduled on Whatnot. Follow us there for new show announcements."}</p>}
+    </ol> : <p className="mt-6 rounded-2xl border border-border bg-surface p-6 leading-7">{schedule.state === "unavailable" ? "We couldn’t load the dates here. You can still see our shows on Whatnot." : "We’ll add more dates here as we book them. You can follow us on Whatnot to hear about the next one."}</p>}
     {remaining.length > 8 && <div className="mt-6 flex flex-wrap items-center gap-4">
       <Button type="button" variant="outline" className="min-h-11" aria-controls="upcoming-show-list" disabled={visibleCount >= remaining.length} onClick={() => setVisibleCount(count => count + 8)}>{visibleCount >= remaining.length ? "All dates shown" : "Show more dates"}</Button>
       <p className="text-sm text-muted-foreground" role="status">Showing {Math.min(visibleCount, remaining.length)} of {remaining.length} upcoming dates.</p>

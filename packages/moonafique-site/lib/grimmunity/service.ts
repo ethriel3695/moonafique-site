@@ -1,3 +1,6 @@
+import { aceoPurchaseEmailCutoff, purchaseReceiptCutoff } from "./outbox";
+import { queueStaffSignup } from "./staff-signup-mail";
+import { acceptsPayment, enrollmentAllowed, monthlyEdition, reservationDurationMs, rollingEnrollment, signupEdition } from "./rolling-enrollment";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { lockedProgram, one, transaction, type DB } from "./db";
@@ -20,6 +23,7 @@ import {
 
 import {
   monthlyAmount,
+  publicTierCopy,
   tiersSchema,
   tierClub,
   type Tier,
@@ -123,11 +127,14 @@ export class Grimmunity {
     raw: unknown,
   ): Promise<Reservation> {
     const input = checkoutInput.parse(raw);
+    const club = tierClub({ id: input.tierId });
+    const rolling = rollingEnrollment(club);
     return transaction(this.pool, async (db) => {
       const p = await lockedProgram(db, this.mode);
       if (
         !p.enabled ||
-        (this.mode === "live" && (!p.approved_at || !this.allowLiveEnrollment))
+        !enrollmentAllowed(club, this.mode !== "live" || this.allowLiveEnrollment) ||
+        (this.mode === "live" && !p.approved_at)
       )
         throw new ClubError("enrollment_closed");
       const tiers = tiersSchema.safeParse(p.tiers);
@@ -145,11 +152,11 @@ export class Grimmunity {
         );
         if (!billing || !this.billing.managed)
           throw new ClubError("billing_not_ready", 503);
-        tier = { ...tier, billing };
+        tier = { ...tier, billing, ...(rolling && { rolling_signup_at: this.now().toISOString() }) };
         if (
           this.mode === "live" &&
-          (process.env.GRIM_MANAGED_COLLECTION !== "approved" ||
-            process.env.GRIM_SEND_EMAILS !== "approved" ||
+          ((!rolling && (process.env.GRIM_MANAGED_COLLECTION !== "approved" ||
+            process.env.GRIM_SEND_EMAILS !== "approved")) ||
             !process.env.GRIM_RESEND_WEBHOOK_SECRET)
         )
           throw new ClubError("billing_not_ready", 503);
@@ -161,15 +168,8 @@ export class Grimmunity {
         throw new ClubError("color_preferences_required", 400);
       if (tier.shipping === null && tier.shipping_mode !== "shippo")
         throw new ClubError("shipping_not_ready", 503);
-      const edition = await one<Edition>(
-        db,
-        `SELECT * FROM grim.editions WHERE program_id=$1 AND state='open' AND enrollment_open<=$2 AND enrollment_close>$2 ORDER BY enrollment_open LIMIT 1`,
-        [this.mode, this.now()],
-      );
-      if (
-        !edition ||
-        edition.enrollment_close.getTime() - this.now().getTime() < 31 * 60000
-      )
+      const edition = await signupEdition(db, p, this.now(), rolling);
+      if (!edition || (!rolling && edition.enrollment_close.getTime() - this.now().getTime() < 31 * 60000))
         throw new ClubError("enrollment_closed");
       if (input.termsVersion !== p.terms_version)
         throw new ClubError("terms_changed");
@@ -214,7 +214,7 @@ export class Grimmunity {
           throw new ClubError("checkout_tier_conflict");
         if (
           ["creating", "open"].includes(prior.state) &&
-          prior.edition_id === edition.id
+          (prior.edition_id === edition.id || (rolling && prior.request_key === input.requestKey && prior.expires_at > this.now()))
         )
           return prior;
         throw new ClubError(
@@ -278,8 +278,8 @@ export class Grimmunity {
       );
       const expiry = new Date(
         Math.min(
-          this.now().getTime() + 45 * 60000,
-          edition.enrollment_close.getTime(),
+          this.now().getTime() + reservationDurationMs,
+          rolling ? Infinity : edition.enrollment_close.getTime(),
         ),
       );
       const r = (await one<Reservation>(
@@ -331,11 +331,6 @@ export class Grimmunity {
     });
     return transaction(this.pool, async (db) => {
       const p = await lockedProgram(db, this.mode);
-      if (
-        !p.enabled ||
-        (this.mode === "live" && (!p.approved_at || !this.allowLiveEnrollment))
-      )
-        throw new ClubError("enrollment_closed");
       const r = await one<Reservation>(
         db,
         "SELECT * FROM grim.reservations WHERE id=$1 AND program_id=$2",
@@ -343,6 +338,12 @@ export class Grimmunity {
       );
       if (!r || !["creating", "open"].includes(r.state))
         throw new ClubError("checkout_needs_review");
+      if (
+        !p.enabled ||
+        !enrollmentAllowed(tierClub(r.tier_snapshot), this.mode !== "live" || this.allowLiveEnrollment) ||
+        (this.mode === "live" && !p.approved_at)
+      )
+        throw new ClubError("enrollment_closed");
       const m = (await one<Membership>(
         db,
         "SELECT * FROM grim.memberships WHERE id=$1",
@@ -779,23 +780,13 @@ export class Grimmunity {
         (l) => l.price === m.tier_snapshot.price_id && !l.proration,
       ) ??
       i.lines[0];
-    const editions = line
-      ? (
-          await db.query<Edition>(
-            "SELECT * FROM grim.editions WHERE program_id=$1 AND period_open<=$2 AND period_close>$2",
-            [this.mode, seconds(line.start)],
-          )
-        ).rows
-      : [];
-    const edition = editions.length === 1 ? editions[0] : undefined;
+    // A checkout completed after midnight still owes the first edition it reserved.
+    const signupAt = m.tier_snapshot.rolling_signup_at;
+    const rolling = !!signupAt;
+    const editionDate = managed?.initial && signupAt ? new Date(signupAt) : seconds(line?.start ?? null);
+    const edition = editionDate ? await monthlyEdition(db, p, editionDate, rolling && !reason) : undefined;
     if (!edition) reason ??= "edition_not_configured";
-    if (
-      edition &&
-      (edition.state === "draft" ||
-        edition.state === "vaulted" ||
-        !i.paidAt ||
-        seconds(i.paidAt)! >= edition.payment_cutoff)
-    )
+    if (edition && (!i.paidAt || !acceptsPayment(edition, new Date(i.paidAt * 1000), rolling, managed?.initial ? signupAt : undefined)))
       reason ??= "payment_outside_edition_cutoff";
     if (i.financialState !== "paid") reason ??= "financial_adjustment";
     if (
@@ -880,13 +871,6 @@ export class Grimmunity {
             : null,
         ],
       );
-      await this.notify(
-        db,
-        m,
-        `paid:${id}`,
-        "Your Grimmunity edition is paid",
-        `Your ${edition.title} edition on ${m.tier_snapshot.name} is paid. View dispatch dates and delivery details in your Moonafique membership account. Already-paid editions remain yours if you cancel future renewals.`,
-      );
     } else
       await this.exception(
         db,
@@ -895,6 +879,35 @@ export class Grimmunity {
         m,
         id,
       );
+    const purchase = i.amountPaid > 0 && (!managed || managed.coverage === id);
+    const aceoPurchase = purchase && tierClub(savedTier) === "aceo";
+    const verifiedAceoSignup = aceoPurchase && managed?.initial === true;
+    // A verified first payment still needs a receipt if its edition needs staff review.
+    const aceoStart = aceoPurchase ? aceoPurchaseEmailCutoff() : null;
+    const paidAt = seconds(i.paidAt);
+    if ((allocated || verifiedAceoSignup) && (!aceoStart || (paidAt && paidAt >= aceoStart))) {
+      const months = savedTier.billing?.months ?? 1;
+      const term = months === 1 ? "monthly" : `${months} months prepaid`;
+      const editionDetail = allocated && edition ? `Edition: ${edition.title}` : "Your first delivery is under review.";
+      const name = aceoPurchase ? publicTierCopy(savedTier).name : savedTier.name;
+      if (i.subscription && (i.reason === "subscription_create" || managed?.initial)) {
+        await queueStaffSignup(db, this.mode, "subscription", i.subscription,
+          `New paid membership: ${name} (${term})`,
+          `${m.email} paid the first invoice for ${name}. Billing term: ${term}. ${allocated && edition ? `First edition: ${edition.title}.` : "The first delivery needs staff review."}`,
+        );
+      }
+      const cutoff = purchaseReceiptCutoff();
+      const purchaseReceipt = purchase && cutoff && paidAt && paidAt >= cutoff;
+      if (purchaseReceipt) {
+        await this.notify(db, m, `purchase:${id}`, `Payment confirmed: ${name} (${term})`,
+          `Thank you for being part of Moonafique! We received your membership payment.\n\nMembership: ${name}\nBilling term: ${term}\n${editionDetail}\n\nYou can find your delivery details in your membership account.\n\nJess and Reuben`,
+        );
+      } else if (allocated && edition) {
+        await this.notify(db, m, `paid:${id}`, "Your Grimmunity edition is paid",
+          `Your ${edition.title} edition on ${m.tier_snapshot.name} is paid. View dispatch dates and delivery details in your Moonafique membership account. Already-paid editions remain yours if you cancel future renewals.`,
+        );
+      }
+    }
     await this.audit(db, "stripe", "invoice_processed", id, {
       allocated,
       reason,
