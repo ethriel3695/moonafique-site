@@ -23,6 +23,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter moonafique-site build-storybook --stats-json
       - name: Run Chromatic visual tests
-        run: pnpm dlx chromatic@18.15.6
+        run: pnpm dlx chromatic@18.15.5
         env:
           CHROMATIC_PROJECT_TOKEN: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
