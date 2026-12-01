@@ -3,16 +3,11 @@ export default function RefundPolicyPage() {
     <div className="mx-auto max-w-screen-xl px-4 py-16">
       <div className="max-w-3xl mx-auto space-y-8">
         <h1 className="text-4xl font-bold tracking-tight">Refund Policy</h1>
-        <p className="text-muted-foreground">
-          Last updated: {new Date().toLocaleDateString()}
-        </p>
 
         <section className="space-y-4">
           <h2 className="text-2xl font-semibold">1. Introduction</h2>
           <p className="text-muted-foreground">
-            At Moonafique, we want you to be completely satisfied with your
-            purchase. This Refund Policy outlines the terms and conditions for
-            refunds and returns of our 3D printed products.
+            If your print arrived damaged or we sent the wrong piece, please tell us. Here’s how to ask for a refund or return.
           </p>
         </section>
 
@@ -33,9 +28,7 @@ export default function RefundPolicyPage() {
           <div className="space-y-4">
             <h3 className="text-xl font-medium">Step 1: Contact Us</h3>
             <p className="text-muted-foreground">
-              If you believe you are eligible for a refund, please contact our
-              customer service team within 14 days of receiving your order.
-              Include:
+              If your order qualifies, get in touch within 14 days of receiving it. Please send us the following details.
             </p>
             <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
               <li>Your order number</li>

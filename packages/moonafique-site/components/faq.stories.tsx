@@ -24,10 +24,18 @@ export const OpensAnswer: Story = {
       name: /how long does shipping take\?/i,
     });
 
+    const shippingAnswer = canvas.getByText(/^standard shipping\b/i);
+    await expect(shippingQuestion).toHaveAttribute('aria-expanded', 'false');
+    await expect(shippingAnswer).not.toBeVisible();
     await userEvent.click(shippingQuestion);
+    await expect(shippingQuestion).toHaveAttribute('aria-expanded', 'true');
+    await expect(shippingAnswer).toBeVisible();
+  },
+};
 
-    await expect(
-      canvas.getByText(/standard shipping usually arrives within 3 to 5 business days/i)
-    ).toBeInTheDocument();
+export const Materials: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'What materials do you use for your 3D prints?' }));
+    await expect(canvas.getByText(/we print most of our pieces with PLA or PETG/i)).toBeVisible();
   },
 };

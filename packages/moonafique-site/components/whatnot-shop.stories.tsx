@@ -1,0 +1,43 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect } from "storybook/test";
+import { WhatnotShop } from "./whatnot-shop";
+
+const lyre = {
+  note: "A strung, hand-painted instrument that glows under black light.",
+  id: "lyre", title: "The Devil’s Favorite Lyre", image: "/showcase/devils-favorite-lyre-glow.jpg",
+  href: "https://www.whatnot.com/listing/TGlzdGluZ05vZGU6MjM5ODE4MzIyMg==",
+};
+const grimm = {
+  note: "Open the scheduled show on Whatnot to pre-bid.",
+  id: "grimm", title: "Hand-painted Candycane Grimm and pet", image: null,
+  href: "https://www.whatnot.com/listing/TGlzdGluZ05vZGU6MjYwNDQ2OTc2Mw==",
+};
+const snowbunny = {
+  id: "685750743", title: "Hand-painted Snowbunny Grimm and pet bunny",
+  note: "We painted Snowbunny for our December 5 Grimmfest, and a little pet bunny comes along. Open the listing in the Whatnot app to pre-bid.",
+  image: "https://images.whatnot.com/fit-in/3840x0/filters:format(webp)/listings%2F0-First-4afda836-80d3-4999-8efd-91cc0e7f532b.jpeg",
+  href: "https://www.whatnot.com/listing/TGlzdGluZ05vZGU6MjY2MzY1NzEwMw%3D%3D",
+};
+const meta = {
+  component: WhatnotShop,
+  args: { pieces: [snowbunny, lyre, grimm] },
+} satisfies Meta<typeof WhatnotShop>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Featured: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: /Snowbunny/ })).toHaveAttribute("href", snowbunny.href);
+    await expect(canvas.getByRole("link", { name: /favorite lyre/i })).toHaveAttribute("href", lyre.href);
+  },
+};
+export const SearchMatch: Story = {
+  args: { searchQuery: "GRIMM" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { name: grimm.title })).toBeVisible();
+    await expect(canvas.queryByRole("heading", { name: lyre.title })).not.toBeInTheDocument();
+  },
+};
+export const NoMatches: Story = { args: { searchQuery: "dinosaur" } };
+export const NoFeaturedPieces: Story = { args: { pieces: [] } };
+export const ServiceUnavailable: Story = { args: { pieces: null } };

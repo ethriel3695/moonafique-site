@@ -3,9 +3,6 @@ export default function PrivacyPolicyPage() {
     <div className="mx-auto max-w-screen-xl px-4 py-16">
       <div className="max-w-3xl mx-auto space-y-8">
         <h1 className="text-4xl font-bold tracking-tight">Privacy Policy</h1>
-        <p className="text-muted-foreground">
-          Last updated: {new Date().toLocaleDateString()}
-        </p>
 
         <section className="space-y-4">
           <h2 className="text-2xl font-semibold">Introduction</h2>
@@ -30,13 +27,34 @@ export default function PrivacyPolicyPage() {
               <li>Register for an account</li>
               <li>Make a purchase</li>
               <li>Subscribe to our newsletter</li>
+              <li>Join the Grimmunity launch interest list</li>
+              <li>Submit a custom creation request</li>
               <li>Contact us through our website</li>
             </ul>
             <p className="text-muted-foreground">
               The personal information we collect may include your name, email
               address, shipping address, and payment information.
             </p>
+            <p className="text-muted-foreground">
+              For the Grimmunity interest list, we store your email address and
+              signup time to send a signup confirmation and the launch notice you requested. This does not
+              enroll you in a membership or our general newsletter. We also use
+              a short-lived coded identifier to limit abusive submissions. To
+              leave the list, email hello@moonafique.com.
+            </p>
           </div>
+
+          <p className="text-muted-foreground">
+            For custom requests, we store your name, email address or Whatnot username,
+            project description, additional details, any reference photos you upload, and any requested date or occasion. Reference photos are resized, stripped of embedded metadata, and stored privately with your request for staff review. We do not publish them in our galleries or attach them to notification emails.
+            Moonafique staff receive a new-request notification and use these details to
+            review requests in the order received and follow up with you. If you provide
+            an email address, we send a request confirmation. Submitting does not add you to a mailing list. We use a
+            short-lived coded identifier to limit abusive submissions. To request
+            correction or deletion, email hello@moonafique.com.
+          </p>
+
+          <p className="text-muted-foreground">For contact messages, we use your name, email, subject, and message to respond. The message is delivered to the Moonafique inbox through our email provider. This does not add you to a mailing list. We also limit repeated submissions to reduce spam.</p>
 
           <div className="space-y-4">
             <h3 className="text-xl font-medium">

@@ -2,29 +2,29 @@
 
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { shopShipping } from '@/lib/shop-shipping';
 
 const faqs = [
   {
     question: 'What materials do you use for your 3D prints?',
     paragraphs: [
-      'Most pieces are printed in PLA or PETG, depending on what the design needs. We choose materials for clean detail, good color, and the kind of finish that feels nice in your hand.',
-      'Color is part of the fun for us, so we match filament to the creature instead of treating it like an afterthought.',
+      'We print most of our pieces with PLA or PETG. If you spot a Grimm on one of our shows and want to know which filament we used, ask us!',
     ],
   },
   {
     question: 'How long does shipping take?',
-    paragraphs: ['Shipping windows depend on whether an item is ready to ship or printed to order.'],
+    paragraphs: ['If we have your piece ready, we can pack it right away. If we’re printing it for you, it takes a little longer.'],
     bullets: [
       'In-stock pieces typically ship within 1 to 2 business days.',
-      'Standard shipping usually arrives within 3 to 5 business days.',
-      'Express shipping generally arrives within 1 to 2 business days.',
+      `Standard shipping is estimated at ${shopShipping.standard.estimate} after we send your package.`,
+      `Express shipping is estimated at ${shopShipping.express.estimate} after we send your package.`,
     ],
   },
   {
     question: 'Do you offer custom designs?',
     paragraphs: [
-      'Yes. Custom ideas are one of our favorite parts of the work. You can come with a clear creature in mind or just a rough spark and we can help shape it into something printable.',
-      'Send references, size ideas, colors, and what you want the finished piece to feel like. That gives us the best starting point.',
+      'Yes! Tell us what you have in mind. A sketch or a photo helps, even if you’re still figuring it out.',
+      'Let us know how big you’d like it and which colors you’re thinking of. We’ll talk through what we can make.',
     ],
   },
   {
@@ -37,7 +37,7 @@ const faqs = [
   {
     question: 'How do I care for my 3D printed items?',
     paragraphs: [
-      'Keep your piece away from high heat, avoid long stretches of direct sunlight, and clean it gently with a soft dry cloth. Treat it like a little collectible, not something meant to be tossed in a toy bin.',
+      'Keep your piece away from high heat, avoid long stretches of direct sunlight, and clean it gently with a soft dry cloth. Handle delicate parts carefully.',
     ],
   },
 ];
@@ -57,12 +57,8 @@ export function FAQ() {
             Good to know
           </p>
           <h2 className="mt-4 text-4xl sm:text-5xl">
-            A few practical details before a little magic ships out.
+            Questions about our 3D prints
           </h2>
-          <p className="mt-4 text-lg leading-8 text-muted-foreground">
-            We want your piece to arrive safely, make sense when you open it,
-            and stay wonderful once it is home.
-          </p>
         </div>
         <div className="mx-auto mt-12 max-w-3xl space-y-4">
           {faqs.map((faq, index) => (
@@ -71,6 +67,9 @@ export function FAQ() {
               className="overflow-hidden rounded-[1.5rem] border border-border/70 bg-background/90 shadow-soft"
             >
               <button
+                type="button"
+                aria-expanded={openIndex === index}
+                aria-controls={`faq-answer-${index}`}
                 className="flex w-full items-center justify-between gap-6 px-5 py-5 text-left transition-colors hover:bg-surface/80"
                 onClick={() => toggleFAQ(index)}
               >
@@ -78,13 +77,13 @@ export function FAQ() {
                   {faq.question}
                 </span>
                 <ChevronDown
+                  aria-hidden="true"
                   className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${
                     openIndex === index ? 'rotate-180' : ''
                   }`}
                 />
               </button>
-              {openIndex === index && (
-                <div className="border-t border-border/70 bg-surface/60 px-5 py-5">
+                <div id={`faq-answer-${index}`} hidden={openIndex !== index} className="border-t border-border/70 bg-surface/60 px-5 py-5">
                   <div className="space-y-4 text-base leading-7 text-muted-foreground">
                     {faq.paragraphs.map((paragraph) => (
                       <p key={paragraph}>{paragraph}</p>
@@ -98,7 +97,6 @@ export function FAQ() {
                     )}
                   </div>
                 </div>
-              )}
             </div>
           ))}
         </div>

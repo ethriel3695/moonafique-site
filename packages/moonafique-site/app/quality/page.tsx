@@ -3,23 +3,18 @@ export default function QualityPolicyPage() {
     <div className="mx-auto max-w-screen-xl px-4 py-16">
       <div className="max-w-3xl mx-auto space-y-8">
         <h1 className="text-4xl font-bold tracking-tight">Quality Policy</h1>
-        <p className="text-muted-foreground">
-          Last updated: {new Date().toLocaleDateString()}
-        </p>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-semibold">1. Introduction</h2>
+          <h2 className="text-2xl font-semibold">How we check your print</h2>
           <p className="text-muted-foreground">
-            At Moonafique, quality is at the heart of everything we do. This
-            Quality Policy outlines our commitment to excellence in 3D printing
-            and our dedication to delivering superior products to our customers.
+            Before we pack a print, we check its size, look over the finish, and make sure the layers hold together. Here’s what goes into that piece before it gets to you.
           </p>
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-semibold">2. Quality Standards</h2>
+          <h2 className="text-2xl font-semibold">The standards we follow</h2>
           <p className="text-muted-foreground">
-            We adhere to the following quality standards:
+            We follow these standards when we choose materials and make our prints.
           </p>
           <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
             <li>ISO 9001:2015 Quality Management System</li>
@@ -30,73 +25,68 @@ export default function QualityPolicyPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-semibold">3. Quality Control Process</h2>
+          <h2 className="text-2xl font-semibold">From model to finished piece</h2>
           <div className="space-y-4">
-            <h3 className="text-xl font-medium">Pre-Production</h3>
-            <p className="text-muted-foreground">Before production begins:</p>
+            <h3 className="text-xl font-medium">Before we print</h3>
             <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-              <li>Material quality verification</li>
-              <li>3D model integrity checks</li>
-              <li>Print parameter optimization</li>
-              <li>Support structure validation</li>
+              <li>Check the material we’ll use</li>
+              <li>Look for problems in the 3D model</li>
+              <li>Adjust the printer settings for the piece</li>
+              <li>Check the supports that hold it up as it prints</li>
             </ul>
           </div>
 
           <div className="space-y-4">
-            <h3 className="text-xl font-medium">During Production</h3>
-            <p className="text-muted-foreground">
-              During the printing process:
-            </p>
+            <h3 className="text-xl font-medium">While the printer runs</h3>
             <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-              <li>Continuous print monitoring</li>
-              <li>Temperature and humidity control</li>
-              <li>Layer adhesion verification</li>
-              <li>Real-time quality checks</li>
+              <li>Keep an eye on the print as it grows</li>
+              <li>Control the temperature and humidity</li>
+              <li>Check that the layers stick together</li>
+              <li>Look for flaws as the printer works</li>
             </ul>
           </div>
 
           <div className="space-y-4">
-            <h3 className="text-xl font-medium">Post-Production</h3>
-            <p className="text-muted-foreground">After printing is complete:</p>
+            <h3 className="text-xl font-medium">Once the piece comes off the printer</h3>
             <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-              <li>Dimensional accuracy verification</li>
-              <li>Surface finish inspection</li>
-              <li>Structural integrity testing</li>
-              <li>Final quality assessment</li>
+              <li>Measure the piece against the model</li>
+              <li>Look over the surface</li>
+              <li>Test how well the piece holds together</li>
+              <li>Give it a final check</li>
             </ul>
           </div>
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-semibold">4. Material Quality</h2>
+          <h2 className="text-2xl font-semibold">The materials we use</h2>
           <p className="text-muted-foreground">
-            We ensure material quality through:
+            We check our materials long before they reach the printer.
           </p>
           <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-            <li>Supplier quality audits</li>
-            <li>Material certification verification</li>
-            <li>Regular material testing</li>
-            <li>Proper storage and handling procedures</li>
+            <li>Review our suppliers’ quality records</li>
+            <li>Check material certifications</li>
+            <li>Test our materials regularly</li>
+            <li>Follow storage and handling instructions</li>
           </ul>
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-semibold">5. Continuous Improvement</h2>
+          <h2 className="text-2xl font-semibold">How we get better</h2>
           <p className="text-muted-foreground">
-            We are committed to continuous improvement through:
+            Your feedback helps us decide what to change. Here’s how we keep learning.
           </p>
           <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-            <li>Regular process reviews</li>
-            <li>Customer feedback analysis</li>
-            <li>Technology upgrades</li>
-            <li>Staff training and development</li>
+            <li>Review how we make each piece</li>
+            <li>Read and discuss customer feedback</li>
+            <li>Update our equipment and tools</li>
+            <li>Train the people who work on our prints</li>
           </ul>
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-semibold">6. Quality Assurance Team</h2>
+          <h2 className="text-2xl font-semibold">Who handles quality concerns?</h2>
           <p className="text-muted-foreground">
-            Our dedicated quality assurance team:
+            When you tell us something went wrong, our quality team looks into it. The team also helps us catch problems earlier.
           </p>
           <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
             <li>Conducts regular quality audits</li>
@@ -107,12 +97,11 @@ export default function QualityPolicyPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-semibold">7. Contact Us</h2>
+          <h2 className="text-2xl font-semibold">Tell us about your piece</h2>
           <p className="text-muted-foreground">
-            If you have any questions about our quality policy or would like to
-            report a quality concern, please contact us at:
+            If something about your print looks or feels wrong, tell us what you noticed. You can send questions about our process to the same address.
           </p>
-          <p className="text-muted-foreground">Email: quality@moonafique.com</p>
+          <p className="text-muted-foreground"><a className="underline" href="mailto:quality@moonafique.com">quality@moonafique.com</a></p>
         </section>
       </div>
     </div>
