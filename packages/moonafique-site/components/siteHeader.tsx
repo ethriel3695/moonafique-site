@@ -21,12 +21,12 @@ import { cn } from "@/lib/utils";
 
 export function SiteHeader({ showCart = false }: { showCart?: boolean }) {
   const pathname = usePathname();
-  const searchLabel = showCart ? "Search prints" : "Search featured pieces";
+  const searchScope = showCart ? "Prints" : "Featured pieces";
   return (
     <header className="sticky top-0 z-20 border-b border-border/70 bg-background/95 backdrop-blur-xl">
       <div className="mx-auto flex min-h-20 max-w-screen-xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
         <div className="flex items-center gap-3">
-          <Sidebar searchLabel={searchLabel} />
+          <Sidebar searchScope={searchScope} />
           <Link
             href="/"
             aria-label="Moonafique home"
@@ -53,25 +53,26 @@ export function SiteHeader({ showCart = false }: { showCart?: boolean }) {
         </nav>
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           <Button asChild size="icon" variant="ghost" className="md:hidden">
-            <a href={pathname === "/" ? "#shop-search" : "/#shop-search"} aria-label={searchLabel}>
+            <a href={pathname === "/" ? "#shop-search" : "/#shop-search"} aria-label={`Search ${searchScope.toLowerCase()}`}>
               <Search aria-hidden="true" />
             </a>
           </Button>
-          <SearchBar label={searchLabel} className="hidden w-56 md:block" />
+          <SearchBar scope={searchScope} className="hidden w-56 md:block" />
           {showCart && <Cart />}
         </div>
       </div>
     </header>
   );
 }
-type SearchBarProps = { label: string; className?: string };
+type SearchBarProps = { scope: string; className?: string };
 
-function SearchBar({ label, className }: SearchBarProps) {
+function SearchBar({ scope, className }: SearchBarProps) {
   return <Suspense fallback={<div aria-hidden="true" className={cn("h-11", className)} />}>
-    <SearchBarInput label={label} className={className} />
+    <SearchBarInput scope={scope} className={className} />
   </Suspense>;
 }
-function SearchBarInput({ label, className }: SearchBarProps) {
+function SearchBarInput({ scope, className }: SearchBarProps) {
+  const label = `Search ${scope.toLowerCase()}`;
   const id = useId();
   const searchParams = useSearchParams();
   return (
@@ -91,7 +92,7 @@ function SearchBarInput({ label, className }: SearchBarProps) {
         name="search"
         id={id}
         defaultValue={searchParams.get("search") ?? ""}
-        placeholder={label}
+        placeholder={scope}
         className="h-11 w-full rounded-full pr-12"
       />
       <button type="submit" aria-label={label} className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-full text-primary hover:bg-secondary">
@@ -100,7 +101,7 @@ function SearchBarInput({ label, className }: SearchBarProps) {
     </form>
   );
 }
-function Sidebar({ searchLabel }: { searchLabel: string }) {
+function Sidebar({ searchScope }: { searchScope: string }) {
   const pathname = usePathname();
   const titleRef = useRef<HTMLHeadingElement>(null);
   return (
@@ -125,7 +126,7 @@ function Sidebar({ searchLabel }: { searchLabel: string }) {
       >
         <SheetTitle ref={titleRef} tabIndex={-1} className="text-2xl">Explore Moonafique</SheetTitle>
         <SheetDescription className="sr-only">Browse our collections, live shows, and memberships, or search the shop.</SheetDescription>
-        <SearchBar label={searchLabel} />
+        <SearchBar scope={searchScope} />
         <nav aria-label="Mobile navigation" className="grid gap-2">
           {siteNavigation.map((item) => (
             <SheetClose key={item.href} asChild>

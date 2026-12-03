@@ -28,6 +28,14 @@ export function ShowTime({ show }: { show: LiveShow }) {
 export function NextShowCard({ initialNow, compact = false }: { initialNow: string; compact?: boolean }) {
   const now = useShowClock(initialNow);
   const schedule = useLiveSchedule(now);
+  return <NextShowCardView now={now} schedule={schedule} compact={compact} />;
+}
+
+export function NextShowCardView({ now, schedule, compact = false }: {
+  now: Date;
+  schedule: Pick<ReturnType<typeof useLiveSchedule>, "shows" | "state" | "trustLiveStatus">;
+  compact?: boolean;
+}) {
   const show = featuredShow(now, schedule.shows, schedule.trustLiveStatus);
   const live = show?.status === "live" && schedule.trustLiveStatus;
   const started = show?.startsAt && Date.parse(show.startsAt) <= now.getTime();

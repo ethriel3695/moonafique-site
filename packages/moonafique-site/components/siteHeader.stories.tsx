@@ -59,7 +59,9 @@ export const MobileMenu: Story = {
 
     await userEvent.keyboard('{Enter}');
     const menu = within(await screen.findByRole('dialog', { name: 'Explore Moonafique' }));
-    await expect(menu.getByRole('searchbox', { name: 'Search featured pieces' })).toBeVisible();
+    const search = menu.getByRole('searchbox', { name: 'Search featured pieces' });
+    await expect(search).toBeVisible();
+    await expect(search).toHaveAttribute('placeholder', 'Featured pieces');
     await expect(menu.getByRole('button', { name: 'Close' })).toBeVisible();
   },
 };
