@@ -10,7 +10,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const ShowcaseFilm: Story = {};
+export const ShowcaseFilm: Story = {
+  // Chromatic uses the poster globally. CapturePoster also checks its controls.
+  parameters: { chromatic: { disableSnapshot: true } },
+};
 
 export const CapturePoster: Story = {
   decorators: [

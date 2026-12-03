@@ -1,5 +1,5 @@
 import { playwright } from "@vitest/browser-playwright";
-import { coverageConfigDefaults, defineConfig } from "vitest/config";
+import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/config";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,8 @@ export default defineConfig({
   ],
   test: {
     name: "storybook",
+    // The Storybook addon forwards explicit exclusions when it sets the story globs.
+    exclude: configDefaults.exclude,
     browser: {
       enabled: true,
       headless: true,

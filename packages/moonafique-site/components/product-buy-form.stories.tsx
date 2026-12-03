@@ -99,5 +99,7 @@ export const SoldOut: Story = {
   },
 };
 export const WithoutPhoto: Story = {
+  // Product images affect cart data. The form itself renders the Default controls.
+  parameters: { chromatic: { disableSnapshot: true } },
   args: { product: { ...sampleProduct, images: [] } },
 };
