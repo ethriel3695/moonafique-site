@@ -13,7 +13,7 @@
     "turbo": "turbo"
   },
   "devDependencies": {
-    "chromatic": "^18.15.5",
+    "chromatic": "^18.16.0",
     "turbo": "^2.6.1"
   }
 }

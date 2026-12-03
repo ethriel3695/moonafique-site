@@ -5,7 +5,7 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 minimumReleaseAgeExclude:
-  - chromatic@18.15.0
+  - chromatic@18.15.0 || 18.16.0
   - '@storybook/addon-a11y@11.0.0'
   - '@storybook/addon-docs@11.0.0'
   - '@storybook/addon-mcp@11.0.0'
