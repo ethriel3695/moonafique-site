@@ -3,7 +3,14 @@ import { dirname } from "node:path";
 import type { StorybookConfig } from '@storybook/nextjs-vite';
 
 const config: StorybookConfig = {
-  stories: ['../stories/**/*.mdx', '../**/*.stories.@(js|jsx|mjs|ts|tsx)'],
+  stories: [
+    '../stories/**/*.mdx',
+    {
+      // Storybook derives implicit story titles relative to this directory.
+      directory: '..',
+      files: '{components,stories}/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    },
+  ],
 
   addons: [
     getAbsolutePath("@storybook/addon-vitest"),

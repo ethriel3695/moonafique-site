@@ -1,25 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GrimGroupPhoto } from "@/components/grimmunity/group-photo";
 import { allShowsUrl, featuredShow, showAction, showDate, showDay, showTime, upcomingShows, type LiveShow } from "@/lib/live-shows";
-import { useLiveSchedule } from "@/components/live-shows-provider";
-
-function useShowClock(initialNow: string) {
-  const [now, setNow] = useState(() => new Date(initialNow));
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    refresh();
-    const timer = window.setInterval(refresh, 60_000);
-    window.addEventListener("focus", refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, []);
-  return now;
-}
+import { useLiveSchedule, useShowClock } from "@/components/live-shows-provider";
 
 export function ShowTime({ show }: { show: LiveShow }) {
   return show.startsAt ? <time dateTime={show.startsAt}>{showDate(show.startsAt)} <span aria-hidden="true">·</span> {showTime(show.startsAt)}</time> : <span>Live on Whatnot</span>;

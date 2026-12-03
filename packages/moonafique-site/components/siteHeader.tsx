@@ -52,11 +52,7 @@ export function SiteHeader({ showCart = false }: { showCart?: boolean }) {
           ))}
         </nav>
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-          <Button asChild size="icon" variant="ghost" className="md:hidden">
-            <a href={pathname === "/" ? "#shop-search" : "/#shop-search"} aria-label={`Search ${searchScope.toLowerCase()}`}>
-              <Search aria-hidden="true" />
-            </a>
-          </Button>
+          <MobileSearch scope={searchScope} />
           <SearchBar scope={searchScope} className="hidden w-56 md:block" />
           {showCart && <Cart />}
         </div>
@@ -64,6 +60,35 @@ export function SiteHeader({ showCart = false }: { showCart?: boolean }) {
     </header>
   );
 }
+
+function MobileSearch({ scope }: { scope: string }) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const label = `Search ${scope.toLowerCase()}`;
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button type="button" size="icon" variant="ghost" className="md:hidden" aria-label={label}>
+          <Search aria-hidden="true" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        side="top"
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          titleRef.current?.focus({ preventScroll: true });
+        }}
+        className="space-y-4 px-5 py-6"
+      >
+        <SheetTitle ref={titleRef} tabIndex={-1} className="mr-10 w-fit rounded-sm text-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          {label}
+        </SheetTitle>
+        <SearchBar scope={scope} />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 type SearchBarProps = { scope: string; className?: string };
 
 function SearchBar({ scope, className }: SearchBarProps) {
@@ -89,6 +114,7 @@ function SearchBarInput({ scope, className }: SearchBarProps) {
       <Input
         key={searchParams.get("search") ?? ""}
         type="search"
+        enterKeyHint="search"
         name="search"
         id={id}
         defaultValue={searchParams.get("search") ?? ""}

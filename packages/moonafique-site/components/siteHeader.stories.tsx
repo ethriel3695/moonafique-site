@@ -49,7 +49,6 @@ export const MobileMenu: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     const trigger = canvas.getByRole('button', { name: 'Open menu' });
-    await expect(canvas.getByRole('link', { name: 'Search featured pieces' })).toHaveAttribute('href', '/#shop-search');
     await userEvent.click(trigger);
     const dialog = within(await screen.findByRole('dialog', { name: 'Explore Moonafique' }));
     await expect(dialog.getByRole('heading', { name: 'Explore Moonafique' })).toHaveFocus();
@@ -63,5 +62,36 @@ export const MobileMenu: Story = {
     await expect(search).toBeVisible();
     await expect(search).toHaveAttribute('placeholder', 'Featured pieces');
     await expect(menu.getByRole('button', { name: 'Close' })).toBeVisible();
+  },
+};
+
+export const MobileSearch: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  parameters: {
+    nextjs: { navigation: { pathname: '/about' } },
+    a11y: { test: 'error' },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const label = 'Search featured pieces';
+    const trigger = canvas.getByRole('button', { name: label });
+    const initialUrl = window.location.href;
+    await expect(canvas.queryByRole('searchbox')).not.toBeInTheDocument();
+    await userEvent.click(trigger);
+    const dialog = within(await screen.findByRole('dialog', { name: label }));
+    await expect(dialog.getByRole('heading', { name: label })).toHaveFocus();
+    await expect(window.location.href).toBe(initialUrl);
+    await userEvent.keyboard('{Tab}');
+    const input = dialog.getByRole('searchbox', { name: label });
+    await expect(input).toHaveFocus();
+    await userEvent.type(input, 'lyre');
+    const form = dialog.getByRole<HTMLFormElement>('search');
+    await expect(form).toHaveAttribute('action', '/#shop');
+    await expect(form).toHaveAttribute('method', 'GET');
+    await expect(new FormData(form).get('search')).toBe('lyre');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(window.location.href).toBe(initialUrl);
+    await userEvent.keyboard('{Enter}');
+    await expect(await screen.findByRole('heading', { name: label })).toHaveFocus();
   },
 };

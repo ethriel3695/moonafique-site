@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect } from "storybook/test";
 import { homepageModes } from "../.storybook/modes";
+import { liveShowsFixture } from "../.storybook/fixtures/live-shows";
+import { LiveShowsContext } from "./live-shows-provider";
 import { WhatnotShop } from "./whatnot-shop";
 import { Homepage } from "@/components/homepage";
 import { SiteHeader } from "@/components/siteHeader";
@@ -53,6 +56,7 @@ function FirstRelease({ stripeShop = false }: { stripeShop?: boolean }) {
         <SiteHeader showCart={stripeShop} />
         <main>
           <Homepage
+            initialNow={liveShowsFixture.fixedNow.toISOString()}
             stripeShop={stripeShop}
             catalog={stripeShop ? (
               <div>
@@ -85,6 +89,11 @@ function FirstRelease({ stripeShop = false }: { stripeShop?: boolean }) {
 const meta = {
   title: "First release/Homepage",
   component: FirstRelease,
+  decorators: [(Story) => <LiveShowsContext.Provider value={liveShowsFixture}><Story /></LiveShowsContext.Provider>],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { name: "Pop-Up-Palooza" })).toBeVisible();
+    await expect(canvas.getByText(/Wed, Dec 2, 2026/)).toHaveTextContent("12:24 PM MST");
+  },
   parameters: {
     layout: "fullscreen",
     a11y: { test: "error" },
