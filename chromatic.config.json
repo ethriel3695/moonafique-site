@@ -2,7 +2,12 @@
   "$schema": "https://www.chromatic.com/config-file.schema.json",
   "storybookBuildDir": "packages/moonafique-site/storybook-static",
   "storybookBaseDir": "packages/moonafique-site",
-  "externals": ["packages/moonafique-site/public/**"],
+  "externals": [
+    "packages/moonafique-site/public/**",
+    "packages/moonafique-site/app/favicon.ico",
+    "packages/moonafique-site/stories/assets/accessibility.svg",
+    "packages/moonafique-site/stories/assets/avif-test-image.avif"
+  ],
   "onlyChanged": true,
   "exitZeroOnChanges": true
 }
