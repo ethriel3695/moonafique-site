@@ -8,7 +8,8 @@ permissions:
 jobs:
   mobile-search:
     name: Mobile search and catalog recovery
-    runs-on: ubuntu-latest
+    # Playwright 1.59 supplies Chromium and system dependencies for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
