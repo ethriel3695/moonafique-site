@@ -21,6 +21,7 @@ const snowbunny = {
 const meta = {
   component: WhatnotShop,
   args: { pieces: [snowbunny, lyre, grimm] },
+  parameters: { a11y: { test: "error" } },
 } satisfies Meta<typeof WhatnotShop>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -34,10 +35,42 @@ export const Featured: Story = {
 export const SearchMatch: Story = {
   args: { searchQuery: "GRIMM" },
   play: async ({ canvas }) => {
+    await expect(canvas.getByRole("status")).toHaveTextContent("2 featured pieces match “GRIMM”.");
     await expect(canvas.getByRole("heading", { name: grimm.title })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /Candycane/ })).toHaveTextContent("Photo unavailable");
     await expect(canvas.queryByRole("heading", { name: lyre.title })).not.toBeInTheDocument();
   },
 };
-export const NoMatches: Story = { args: { searchQuery: "dinosaur" } };
-export const NoFeaturedPieces: Story = { args: { pieces: [] } };
-export const ServiceUnavailable: Story = { args: { pieces: null } };
+export const BrokenPhoto: Story = {
+  args: { pieces: [lyre, { ...grimm, image: "data:image/png;base64,YmFk" }] },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Photo unavailable")).toBeVisible();
+    const brokenCard = canvas.getByRole("link", { name: /Candycane/ });
+    const photoCard = canvas.getByRole("link", { name: /favorite lyre/i });
+    await expect(brokenCard).toHaveAttribute("href", grimm.href);
+
+    const titleOffset = (title: string, card: HTMLElement) =>
+      canvas.getByRole("heading", { name: title }).getBoundingClientRect().top - card.getBoundingClientRect().top;
+    await expect(titleOffset(grimm.title, brokenCard)).toBeCloseTo(titleOffset(lyre.title, photoCard), 0);
+  },
+};
+export const NoMatches: Story = {
+  args: { searchQuery: "dinosaur" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("status")).toHaveTextContent("No featured pieces match “dinosaur”.");
+    await expect(canvas.getByRole("link", { name: "Clear search" })).toHaveAttribute("href", "/#shop");
+    await expect(canvas.getByRole("link", { name: "Browse the full Whatnot shop" })).toHaveAttribute("href", "https://www.whatnot.com/user/moonafique/shop");
+  },
+};
+export const NoFeaturedPieces: Story = {
+  args: { pieces: [], searchQuery: "Grimm" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("status")).toHaveTextContent("There are no featured pieces right now.");
+  },
+};
+export const ServiceUnavailable: Story = {
+  args: { pieces: null, searchQuery: "Grimm" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("status")).toHaveTextContent("We couldn’t load our featured pieces.");
+  },
+};

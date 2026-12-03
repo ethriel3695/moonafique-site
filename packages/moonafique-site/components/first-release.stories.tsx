@@ -1,9 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect } from "storybook/test";
+import { homepageModes } from "../.storybook/modes";
+import { liveShowsFixture } from "../.storybook/fixtures/live-shows";
+import { LiveShowsContext } from "./live-shows-provider";
 import { WhatnotShop } from "./whatnot-shop";
 import { Homepage } from "@/components/homepage";
 import { SiteHeader } from "@/components/siteHeader";
 import { Footer } from "@/components/Footer";
-import { ProductListThumbnail } from "@/components/product-list-thumbnail";
+import { ProductList } from "@/components/product-list";
 import { EmailSignupForm } from "@/components/email-signup-form";
 import { CartProvider } from "@/lib/cart-context";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -52,6 +56,7 @@ function FirstRelease({ stripeShop = false }: { stripeShop?: boolean }) {
         <SiteHeader showCart={stripeShop} />
         <main>
           <Homepage
+            initialNow={liveShowsFixture.fixedNow.toISOString()}
             stripeShop={stripeShop}
             catalog={stripeShop ? (
               <div>
@@ -59,13 +64,9 @@ function FirstRelease({ stripeShop = false }: { stripeShop?: boolean }) {
                   Storybook catalog examples. Photos illustrate layout; sample
                   names, prices, and availability are not live offers.
                 </p>
-                <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-                  {products.map((product) => (
-                    <ProductListThumbnail key={product.id} product={product} />
-                  ))}
-                </div>
+                <ProductList initialList={{ data: products, has_more: false }} searchInputId="shop-search" />
               </div>
-            ) : <WhatnotShop pieces={[{
+            ) : <WhatnotShop searchInputId="shop-search" pieces={[{
               note: "A strung, hand-painted instrument that glows under black light.",
               id: "lyre", title: "The Devil’s Favorite Lyre", image: "/showcase/devils-favorite-lyre-glow.jpg",
               href: "https://www.whatnot.com/listing/TGlzdGluZ05vZGU6MjM5ODE4MzIyMg==",
@@ -88,19 +89,17 @@ function FirstRelease({ stripeShop = false }: { stripeShop?: boolean }) {
 const meta = {
   title: "First release/Homepage",
   component: FirstRelease,
+  decorators: [(Story) => <LiveShowsContext.Provider value={liveShowsFixture}><Story /></LiveShowsContext.Provider>],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { name: "Pop-Up-Palooza" })).toBeVisible();
+    await expect(canvas.getByText(/Wed, Dec 2, 2026/)).toHaveTextContent("12:24 PM MST");
+  },
   parameters: {
     layout: "fullscreen",
     a11y: { test: "error" },
-    viewport: {
-      options: {
-        mobile: {
-          name: "Mobile · 390px",
-          styles: { width: "390px", height: "844px" },
-          type: "mobile",
-        },
-      },
-    },
     docs: {
+      // Each full page needs its own document for in-page navigation and focus targets.
+      story: { inline: false, height: "80vh" },
       description: {
         component:
           "Local brand review. Catalog items are labeled fixtures. Newsletter submissions are simulated; nothing is sent or published.",
@@ -110,27 +109,10 @@ const meta = {
 } satisfies Meta<typeof FirstRelease>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Desktop: Story = {};
-export const Mobile: Story = {
-  parameters: {
-    chromatic: { modes: { mobile: { viewport: "mobile" } } },
-  },
-  globals: { viewport: { value: "mobile", isRotated: false } },
-};
-
-export const SmallMobile: Story = {
-  parameters: {
-    viewport: {
-      options: {
-        narrow: {
-          name: "Small mobile · 320px",
-          styles: { width: "320px", height: "740px" },
-          type: "mobile",
-        },
-      },
-    },
-  },
-  globals: { viewport: { value: "narrow", isRotated: false } },
+// Keep the export name so existing links to the storefront story still resolve.
+export const Desktop: Story = {
+  name: "Whatnot Catalog",
+  parameters: { chromatic: { modes: homepageModes } },
 };
 
 export const StripeCatalog: Story = { args: { stripeShop: true } };

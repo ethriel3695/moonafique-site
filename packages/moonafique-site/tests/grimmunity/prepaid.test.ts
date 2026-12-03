@@ -763,10 +763,12 @@ it("verifies signed delivery receipts, rejects forgeries, and never clears a lat
     "UPDATE grim.outbox SET state='sent',provider_id=$2 WHERE id=$1",
     [cycle.notice_id, email],
   );
-  const req = (type: string, valid = true) => {
+  const deliveredAt = new Date("2026-12-03T00:00:00Z");
+  const bouncedAt = new Date("2026-12-04T00:00:00Z");
+  const req = (type: string, occurredAt: Date, valid = true) => {
     const payload = JSON.stringify({
       type,
-      created_at: new Date().toISOString(),
+      created_at: occurredAt.toISOString(),
       data: {
         email_id: email,
         tags: { grim_outbox: cycle.notice_id, grim_mode: "sandbox" },
@@ -791,26 +793,26 @@ it("verifies signed delivery receipts, rejects forgeries, and never clears a lat
     receiveNoticeDelivery(
       pool,
       "sandbox",
-      req("email.delivered", false),
-      new Date("2026-12-03"),
+      req("email.delivered", deliveredAt, false),
+      deliveredAt,
     ),
   ).rejects.toThrow("invalid_webhook");
   await receiveNoticeDelivery(
     pool,
     "sandbox",
-    req("email.delivered"),
-    new Date("2026-12-03"),
+    req("email.delivered", deliveredAt),
+    deliveredAt,
   );
   await receiveNoticeDelivery(
     pool,
     "sandbox",
-    req("email.bounced"),
-    new Date("2026-12-04"),
+    req("email.bounced", bouncedAt),
+    bouncedAt,
   );
   await receiveNoticeDelivery(
     pool,
     "sandbox",
-    req("email.delivered"),
+    req("email.delivered", deliveredAt),
     new Date("2026-12-05"),
   );
   const record = (

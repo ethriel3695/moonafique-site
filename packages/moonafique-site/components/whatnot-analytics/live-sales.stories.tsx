@@ -6,10 +6,25 @@ import type { LiveFeed, LiveSale } from "@/lib/whatnot-analytics/live-store";
 const empty: LiveFeed = { recent: [], added: [], cursor: 0 };
 const sale: LiveSale = { id: "10021", showId: "10101010-1111-4111-8111-000000000001", hasPhoto: false, seq: 1, soldAt: null, items: "1 × Silver moth print", buyer: "sampleartist",
   status: "pending_fulfillment", subtotal: "16", currency: "USD" };
-const meta = { component: LiveSales, args: { initial: empty, configured: true, poll: fn().mockResolvedValue(empty) } } satisfies Meta<typeof LiveSales>;
+const meta = {
+  component: LiveSales,
+  args: {
+    initial: empty,
+    configured: true,
+    // Storybook restores each spy to its original implementation between stories.
+    poll: fn<(cursor: number) => Promise<LiveFeed>>(async () => empty),
+  },
+} satisfies Meta<typeof LiveSales>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Waiting: Story = {};
+export const Waiting: Story = {
+  play: async ({ args, canvas }) => {
+    await waitFor(() => expect(args.poll).toHaveBeenCalledWith(0), { timeout: 5000 });
+    await expect(args.poll.mock.results[0].value).resolves.toEqual(empty);
+    await expect(canvas.getByRole("status")).toHaveTextContent("Listening. Waiting for the first signed show order.");
+    await expect(canvas.getByText("No show orders received yet.")).toBeVisible();
+  },
+};
 export const SigningSecretMissing: Story = { args: { configured: false } };
 export const Preview: Story = { play: async ({ canvas, userEvent }) => {
   await userEvent.click(canvas.getByRole("button", { name: "Preview popup" }));
@@ -23,15 +38,27 @@ export const NewOrder: Story = { args: { poll: fn(async (cursor: number) => {
 }) }, play: async ({ canvas }) => {
   await waitFor(() => expect(canvas.getByText("New Whatnot sale")).toBeVisible(), { timeout: 5000 });
 } };
-export const Reconnecting: Story = { args: { poll: fn().mockRejectedValue(Error("Offline")) },
-  play: async ({ canvas }) => { await waitFor(() => expect(canvas.getByText(/Connection interrupted/)).toBeVisible(), { timeout: 5000 }); } };
+export const Reconnecting: Story = {
+  args: { poll: fn(async () => { throw new Error("Offline"); }) },
+  play: async ({ args, canvas }) => {
+    await waitFor(() => expect(canvas.getByRole("status")).toHaveTextContent("Connection interrupted. Reconnecting…"), { timeout: 5000 });
+    await expect(args.poll.mock.results[0].value).rejects.toThrow("Offline");
+  },
+};
 
 export const ChooseShow: Story = { play: async ({ canvas, userEvent }) => {
   await userEvent.click(canvas.getByRole("button", { name: "Choose show tab" }));
   await expect(canvas.getByText(/Paste a Whatnot live show link/)).toBeVisible();
 } };
-export const PhotoSaved: Story = { args: { initial: { ...empty, recent: [{ ...sale, hasPhoto: true }] } },
-  play: async ({ canvas }) => { await expect(canvas.getByRole("link", { name: "View sale photo" })).toHaveAttribute("href", "/admin/whatnot/photos/10021"); } };
+const savedPhotoFeed: LiveFeed = { recent: [{ ...sale, hasPhoto: true }], added: [], cursor: sale.seq };
+export const PhotoSaved: Story = {
+  args: { initial: savedPhotoFeed, poll: fn(async () => savedPhotoFeed) },
+  play: async ({ args, canvas }) => {
+    await waitFor(() => expect(args.poll).toHaveBeenCalledWith(sale.seq), { timeout: 5000 });
+    await expect(args.poll.mock.results[0].value).resolves.toEqual(savedPhotoFeed);
+    await expect(canvas.getByRole("link", { name: "View sale photo" })).toHaveAttribute("href", "/admin/whatnot/photos/10021");
+  },
+};
 
 // Use generated video frames so this story never opens the browser's tab picker.
 export const CaptureOrder: Story = {

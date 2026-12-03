@@ -254,6 +254,8 @@ export const BothACEOTiersFull: Story = {
   },
 };
 export const OnlyStarterAvailable: Story = {
+  // KeeperVaulted covers the same Grimm choices. ACEO capacity is on a separate page.
+  parameters: { chromatic: { disableSnapshot: true } },
   args: {
     availability: {
       grimm_starter: { full: false, remaining: null },

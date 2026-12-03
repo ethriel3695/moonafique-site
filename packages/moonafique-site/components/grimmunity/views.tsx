@@ -776,7 +776,8 @@ export function StaffOrders({
   fixture?: boolean;
 }) {
   return (
-    <div className="space-y-4">
+    <section className="space-y-4">
+      <h2 className="text-2xl">Paid orders</h2>
       {!orders.length && (
         <p className="rounded-2xl border p-6">
           No paid fulfillment obligations for this edition.
@@ -855,6 +856,6 @@ export function StaffOrders({
           </div>
         </article>
       ))}
-    </div>
+    </section>
   );
 }

@@ -16,8 +16,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const [catalog, schedule] = await Promise.all([
     stripeStorefrontEnabled
       ? getProducts({ limit: 8, search: searchQuery }).then(products =>
-          <ProductList key={searchQuery} initialList={products} searchQuery={searchQuery} />)
-      : getFeaturedPieces().then(pieces => <WhatnotShop pieces={pieces} searchQuery={searchQuery} />),
+          <ProductList key={searchQuery} initialList={products} searchQuery={searchQuery} searchInputId="shop-search" />)
+      : getFeaturedPieces().then(pieces => <WhatnotShop pieces={pieces} searchQuery={searchQuery} searchInputId="shop-search" />),
     getLiveSchedule(),
   ]);
   const newsletterPaused = process.env.GRIM_MODE === "live" && (

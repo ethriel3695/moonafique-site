@@ -58,6 +58,8 @@ export const ChooseAnotherService: Story = {
   },
 };
 export const ACEOMailerRates: Story = {
+  // The fixture changes the parcel, but the visible rate options match RatesAvailable.
+  parameters: { chromatic: { disableSnapshot: true } },
   args: {
     id: storyOrder("aceo_prints").id,
     label: storyShippingLabel("aceo_prints"),

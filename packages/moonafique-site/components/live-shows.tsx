@@ -1,25 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GrimGroupPhoto } from "@/components/grimmunity/group-photo";
 import { allShowsUrl, featuredShow, showAction, showDate, showDay, showTime, upcomingShows, type LiveShow } from "@/lib/live-shows";
-import { useLiveSchedule } from "@/components/live-shows-provider";
-
-function useShowClock(initialNow: string) {
-  const [now, setNow] = useState(() => new Date(initialNow));
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    refresh();
-    const timer = window.setInterval(refresh, 60_000);
-    window.addEventListener("focus", refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, []);
-  return now;
-}
+import { useLiveSchedule, useShowClock } from "@/components/live-shows-provider";
 
 export function ShowTime({ show }: { show: LiveShow }) {
   return show.startsAt ? <time dateTime={show.startsAt}>{showDate(show.startsAt)} <span aria-hidden="true">·</span> {showTime(show.startsAt)}</time> : <span>Live on Whatnot</span>;
@@ -28,6 +16,14 @@ export function ShowTime({ show }: { show: LiveShow }) {
 export function NextShowCard({ initialNow, compact = false }: { initialNow: string; compact?: boolean }) {
   const now = useShowClock(initialNow);
   const schedule = useLiveSchedule(now);
+  return <NextShowCardView now={now} schedule={schedule} compact={compact} />;
+}
+
+export function NextShowCardView({ now, schedule, compact = false }: {
+  now: Date;
+  schedule: Pick<ReturnType<typeof useLiveSchedule>, "shows" | "state" | "trustLiveStatus">;
+  compact?: boolean;
+}) {
   const show = featuredShow(now, schedule.shows, schedule.trustLiveStatus);
   const live = show?.status === "live" && schedule.trustLiveStatus;
   const started = show?.startsAt && Date.parse(show.startsAt) <= now.getTime();

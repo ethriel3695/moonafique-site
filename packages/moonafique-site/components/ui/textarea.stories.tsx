@@ -25,7 +25,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Default: Story = {
+  // The Wishlist request row in States captures this empty textarea at the same width.
+  parameters: { chromatic: { disableSnapshot: true } },
+};
 
 export const States: Story = {
   render: () => (

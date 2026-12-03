@@ -20,7 +20,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Default: Story = {
+  // Variants captures the primary button and Interactive checks this button's click.
+  parameters: { chromatic: { disableSnapshot: true } },
+};
 
 export const Variants: Story = {
   render: () => (

@@ -8,6 +8,7 @@ const meta = {
   tags: ['autodocs'],
   parameters: {
     layout: 'centered',
+    a11y: { test: 'error' },
   },
 } satisfies Meta<typeof Badge>;
 

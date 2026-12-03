@@ -25,7 +25,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Default: Story = {
+  // The Search inventory row in States captures this empty input at the same width.
+  parameters: { chromatic: { disableSnapshot: true } },
+};
 
 export const States: Story = {
   render: () => (
