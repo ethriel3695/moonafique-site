@@ -12,6 +12,7 @@ const meta = {
   component: StaffOrders,
   parameters: {
     layout: "fullscreen",
+    a11y: { test: "error" },
     controls: { exclude: ["orders", "fixture"] },
   },
   decorators: [
@@ -33,6 +34,8 @@ type Story = StoryObj<typeof meta>;
 
 export const AllFourPaidOrders: Story = {};
 export const StarterColorPreferences: Story = {
+  // AllFourPaidOrders starts with the same Starter order and its saved color preferences.
+  parameters: { chromatic: { disableSnapshot: true } },
   args: { orders: [storyOrder("grimm_starter")] },
 };
 export const ReadyWithShippingRates: Story = {

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect } from 'storybook/test';
 
 import { FAQ } from './faq';
 
@@ -18,8 +18,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 export const OpensAnswer: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+  play: async ({ canvas, userEvent }) => {
     const shippingQuestion = canvas.getByRole('button', {
       name: /how long does shipping take\?/i,
     });
@@ -27,7 +26,10 @@ export const OpensAnswer: Story = {
     const shippingAnswer = canvas.getByText(/^standard shipping\b/i);
     await expect(shippingQuestion).toHaveAttribute('aria-expanded', 'false');
     await expect(shippingAnswer).not.toBeVisible();
-    await userEvent.click(shippingQuestion);
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect(shippingQuestion).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     await expect(shippingQuestion).toHaveAttribute('aria-expanded', 'true');
     await expect(shippingAnswer).toBeVisible();
   },

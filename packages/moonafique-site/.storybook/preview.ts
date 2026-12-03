@@ -6,23 +6,20 @@ import "@radix-ui/themes/styles.css";
 import "../app/globals.css";
 
 const preview: Preview = {
+  beforeAll() {
+    // Radix mounts dialogs under body, outside the story root.
+    const fonts = [manrope.className, manrope.variable, lora.variable];
+    document.body.classList.add(...fonts);
+    return () => document.body.classList.remove(...fonts);
+  },
   decorators: [
     (Story) => {
       const capturing = typeof window !== "undefined" && (
         window.navigator.userAgent.includes("Chromatic") ||
         new URLSearchParams(window.location.search).get("chromatic") === "true"
       );
-      return createElement(FilmPlaybackContext.Provider, { value: capturing ? "poster" : "auto" }, createElement(Story));
+      return createElement(FilmPlaybackContext.Provider, { value: capturing ? "poster" : "auto" }, createElement("div", null, createElement(Story)));
     },
-    (Story) =>
-      createElement(
-        "div",
-        {
-          className: `${manrope.className} ${manrope.variable} ${lora.variable}`,
-          style: { fontFamily: manrope.style.fontFamily },
-        },
-        createElement(Story),
-      ),
   ],
   parameters: {
     controls: {

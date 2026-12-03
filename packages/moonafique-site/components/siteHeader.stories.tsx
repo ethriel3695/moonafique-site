@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect } from 'storybook/test';
+import { expect, screen, waitFor, within } from 'storybook/test';
 
 import { CartProvider } from '@/lib/cart-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -38,5 +38,28 @@ export const StripeShop: Story = {
   args: { showCart: true },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Open cart' })).toBeVisible();
+  },
+};
+
+export const MobileMenu: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  parameters: {
+    nextjs: { navigation: { pathname: '/about' } },
+    a11y: { test: 'error' },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole('button', { name: 'Open menu' });
+    await expect(canvas.getByRole('link', { name: 'Search featured pieces' })).toHaveAttribute('href', '/#shop-search');
+    await userEvent.click(trigger);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Explore Moonafique' }));
+    await expect(dialog.getByRole('heading', { name: 'Explore Moonafique' })).toHaveFocus();
+    await expect(dialog.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+
+    await userEvent.keyboard('{Enter}');
+    const menu = within(await screen.findByRole('dialog', { name: 'Explore Moonafique' }));
+    await expect(menu.getByRole('searchbox', { name: 'Search featured pieces' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Close' })).toBeVisible();
   },
 };
