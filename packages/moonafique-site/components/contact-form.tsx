@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,10 @@ export function ContactForm({
   const [error, setError] = useState("");
   const submission = useRef<{ payload: string; key: string } | null>(null);
   const submitting = useRef(false);
+  const confirmationHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (state === "sent") confirmationHeading.current?.focus();
+  }, [state]);
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
@@ -78,7 +82,13 @@ export function ContactForm({
         role="status"
         className="rounded-2xl border border-primary/20 bg-surface p-7"
       >
-        <h2 className="text-2xl">Your message has been sent.</h2>
+        <h2
+          ref={confirmationHeading}
+          tabIndex={-1}
+          className="w-fit rounded-sm text-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Your message has been sent.
+        </h2>
         <p className="mt-3 leading-7 text-muted-foreground">
           Thanks for getting in touch. We’ll reply to the email address you
           provided.

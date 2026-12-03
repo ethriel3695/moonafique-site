@@ -28,7 +28,7 @@ The four exact duplicate pairs below matched byte for byte. The other four are c
 - **Narrow brand pages and Whatnot Reviews** have distinct captures. The About page head is 780 physical pixels wide on mobile and 2,400 on desktop. The mobile reviews content is 576 pixels wide versus 2,336 on desktop. The build’s default test viewport label alone hides this difference.
 - **Whatnot Shop / Search Match and Broken Photo** exercise different causes. Search Match covers a deliberately missing image in filtered results. Broken Photo simulates a failed image load, checks the listing link, and measures alignment against a neighboring card.
 
-## Coverage added in this PR
+## Coverage added after build #23
 
 | Journey | What the stories now check |
 | --- | --- |
@@ -40,16 +40,18 @@ The four exact duplicate pairs below matched byte for byte. The other four are c
 
 The full Storybook run also found white text on the light-theme green badges at a 3.76:1 contrast ratio and a skipped heading level before the first paid order. Darkening the green and giving the orders their own section heading cleared these findings. The badge and packing stories now enforce their accessibility checks.
 
-## Remaining coverage to prioritize
+## Follow-up coverage
 
-| Journey | Evidence | Suggested next check |
-| --- | --- | --- |
-| Follow the search results route | The new component stories cover the form contract and result states. A local browser check on the Next.js route also verified the mobile shortcut, query retention and clearing. | Automate that routed round trip and exercise a successful retry after a simulated service failure. |
-| Subscribe to updates | The newsletter had initial and successful states. | Simulate a failed subscription and a second successful attempt. Check the error announcement, whether the email survives and whether the button becomes available. |
-| Request a custom piece | The Studio pages collection showed the untouched form. | Reveal the date fields and remove them again. Check a missing contact method and a rejected photo without sending a real request. |
-| Contact the studio | Sending, success and delivery failure already had stories. A local Chrome check on Contact / Default confirmed that focus moves to the document body after a successful keyboard submission. | Move focus to the confirmation heading when the form disappears and add that assertion to the existing Sent story. |
+| Journey | Regression check |
+| --- | --- |
+| Subscribe to updates | Retryable Error checks that the outage is announced, the valid address stays in the field and Subscribe is available again. Check Your Inbox retries with the same address and checks the confirmation. Invalid Email checks that an address the service rejects is marked invalid. The stories use a simulated signup service. [Newsletter stories](../packages/moonafique-site/components/email-signup-form.stories.tsx) |
+| Request a custom piece | Date and Occasion checks that toggling the option reveals and clears the fields. Missing Contact Method checks the focused alert and retained request. Rejected Reference Photo tries a damaged JPEG and checks that the visitor can pick another photo. All three verify that no request was saved. [Custom request stories](../packages/moonafique-site/components/customs/request-form.stories.tsx) |
+| Contact the studio | Sent submits with the keyboard and verifies focus on the confirmation heading after the form disappears. [Contact stories](../packages/moonafique-site/components/contact-form.stories.tsx) |
+| Follow the search results route | At 320 and 390 px, the browser test opens search from About, follows the real Next.js route, retries a failed catalog load with the original query and clears the search. [Mobile search test](../packages/moonafique-site/tests/storefront-browser/mobile-search.spec.ts) |
 
-The general “Configure your project” docs page is Storybook starter material. Replacing it with Moonafique’s local setup and review instructions would improve onboarding. It contributes zero matched visual tests in this inventory.
+The [Storybook setup page](../packages/moonafique-site/stories/Configure.mdx) explains how to run and review these storefront stories locally.
+
+Run the routed search check from the repository root with `pnpm --filter moonafique-site test:storefront:browser`. It starts its own local storefront and uses a fixture for the retry response.
 
 ## Running the story checks locally
 
@@ -59,7 +61,7 @@ From the repository root, `pnpm --filter moonafique-site exec playwright install
 
 ## Inventory at the starting revision
 
-The file links open the story definitions. Struck-through exports keep their Storybook entries and skip the Chromatic capture in this PR. The remaining 167 exports retain capture coverage. State descriptions identify what each group protects. The suggested follow-ups above identify behavior that still needs a dedicated check.
+The file links open the story definitions. Struck-through exports keep their Storybook entries and skip the Chromatic capture in this PR. The remaining 167 exports retain capture coverage. State descriptions identify what each group protects.
 
 | Story file | Story exports on build #23 | Coverage |
 | --- | --- | --- |

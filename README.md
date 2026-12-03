@@ -41,8 +41,10 @@ To run locally, set `CHROMATIC_PROJECT_TOKEN` in your shell and run these comman
 
 ```bash
 pnpm --filter moonafique-site build-storybook --stats-json
-pnpm dlx chromatic@18.15.0
+pnpm exec chromatic
 ```
+
+To investigate a TurboSnap full capture, check the affected files in the **Run Chromatic visual tests** job log. Run `pnpm exec chromatic doctor` from the repository root after building Storybook with stats. Keep global preview decorators' imports narrow. A change to a shared preview addon, theme or decorator can affect every story and warrants a full capture.
 
 ## App Location
 
