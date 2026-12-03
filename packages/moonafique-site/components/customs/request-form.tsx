@@ -8,7 +8,14 @@ import { requestInput } from "@/lib/customs/model";
 
 const field = "mt-2 block w-full rounded-xl border border-[#4c326d]/20 bg-white px-4 py-3 text-base text-[#30263b] shadow-sm outline-none focus:border-[#704a91] focus:ring-2 focus:ring-[#704a91]/20";
 
-export function CustomRequestForm() {
+async function saveCustomRequest(body: FormData): Promise<string | undefined> {
+  const response = await fetch("/api/custom-requests", { method: "POST", body });
+  const result = await response.json().catch(() => ({ error: response.status === 413 ? "These photos are too large. Remove one and try again." : "We couldn’t save your request. Your form is still here. Please try again." }));
+  if (!response.ok || !result.ok) throw new Error(result.error ?? "We couldn’t save your request. Please try again.");
+  return result.reference;
+}
+
+export function CustomRequestForm({ saveRequest = saveCustomRequest }: { saveRequest?: typeof saveCustomRequest }) {
   const [hasDeadline, setHasDeadline] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [preparingPhotos, setPreparingPhotos] = useState(false);
@@ -42,13 +49,9 @@ export function CustomRequestForm() {
       const body = new FormData();
       body.set("payload", JSON.stringify(parsed.data));
       photos.forEach((photo) => body.append("photos", photo));
-      const response = await fetch("/api/custom-requests", {
-        method: "POST", body,
-      });
-      const result = await response.json().catch(() => ({ error: response.status === 413 ? "These photos are too large. Remove one and try again." : "We couldn’t save your request. Your form is still here. Please try again." }));
-      if (!response.ok || !result.ok) throw new Error(result.error ?? "We couldn’t save your request. Please try again.");
+      const reference = await saveRequest(body);
       setPhotos([]);
-      setSaved({ reference: result.reference, hasEmail: !!parsed.data.email, photoCount: photos.length });
+      setSaved({ reference, hasEmail: !!parsed.data.email, photoCount: photos.length });
       requestAnimationFrame(() => successRef.current?.focus());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "We couldn’t save your request. Please try again.");

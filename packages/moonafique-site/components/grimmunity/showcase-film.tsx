@@ -1,12 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
+import { FilmPlaybackContext } from "./film-playback-context";
+
+export { FilmPlaybackContext };
 
 export const filmSource = "/showcase/grim-of-the-month-film.mp4";
 const filmPoster = "/showcase/grim-of-the-month-film-poster.jpg";
-export const FilmPlaybackContext = createContext<"auto" | "poster" | { manualSource: string }>("auto");
 
 export function GrimShowcaseFilm() {
   const playback = useContext(FilmPlaybackContext);

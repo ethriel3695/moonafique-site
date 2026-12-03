@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { FilmPlaybackContext } from "../components/grimmunity/showcase-film";
+import { FilmPlaybackContext } from "../components/grimmunity/film-playback-context";
 import { lora, manrope } from "../lib/site-fonts";
 import type { Preview } from "@storybook/nextjs-vite";
 import "@radix-ui/themes/styles.css";
