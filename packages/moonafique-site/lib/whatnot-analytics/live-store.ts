@@ -42,7 +42,7 @@ export async function enrichLiveOrder(pool: Pool) {
 
 export type LiveSale = { id: string; seq: number; showId: string; hasPhoto: boolean; soldAt: string | null; buyer: string | null; status: string;
   subtotal: string | null; currency: string | null; items: string | null };
-export type LiveFeed = { recent: LiveSale[]; added: LiveSale[]; serverTime?: number; cursor: number };
+export type LiveFeed = { recent: LiveSale[]; added: LiveSale[]; serverStartedAt?: number; serverTime?: number; cursor: number };
 const columns = `order_id AS id, show_id AS "showId", EXISTS(SELECT 1 FROM whatnot_private.sale_photos p WHERE p.order_id=live_orders.order_id) AS "hasPhoto", COALESCE(sale_sequence,0)::float8 AS seq, to_char(sale_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "soldAt",
   buyer,status,subtotal,currency,items`;
 export async function liveFeed(pool: Pool, cursor?: number): Promise<LiveFeed> {

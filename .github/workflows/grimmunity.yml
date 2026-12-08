@@ -28,5 +28,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter moonafique-site test:grim
+      - name: Test Whatnot sales and photo storage
+        run: pnpm --filter moonafique-site test:whatnot
+        env:
+          WHATNOT_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/grim_test
       - run: pnpm --filter moonafique-site exec tsc --noEmit
       - run: pnpm --filter moonafique-site exec eslint lib/grimmunity lib/customs lib/catalog-policy.ts components/grimmunity components/customs emails/grimmunity-interest-email.tsx emails/custom-request-email.tsx app/grimmunity app/customs app/account/grimmunity app/admin/grimmunity app/admin/customs app/api/grimmunity app/api/custom-requests app/api/checkout app/api/stripe-webhook lib/products.ts scripts/grimmunity tests/grimmunity vitest.grim.config.mts
