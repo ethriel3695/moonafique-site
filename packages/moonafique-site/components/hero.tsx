@@ -22,7 +22,11 @@ export function Hero() {
           paints art the size of a trading card, and hangs out with collectors on Whatnot.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Button asChild size="lg">
+          <Button
+            asChild
+            size="lg"
+            className="bg-violet-700 text-white shadow-[0_0_18px_2px] shadow-violet-500/50 hover:bg-violet-800 hover:shadow-[0_0_24px_3px] hover:shadow-violet-500/60"
+          >
             <Link href="/#collections">
               See what we make <ArrowRight aria-hidden="true" />
             </Link>
