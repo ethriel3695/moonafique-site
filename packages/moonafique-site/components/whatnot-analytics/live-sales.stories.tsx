@@ -61,12 +61,18 @@ export const PhotoSaved: Story = {
 };
 
 // Use generated video frames so this story never opens the browser's tab picker.
-export const CaptureOrder: Story = {
+const serverClockAhead = 12_000;
+const captureStory = (delayed: boolean): Story => ({
   args: { poll: fn(async (cursor: number) => {
     const at = document.querySelector("video")?.dataset.fixtureSaleTime;
     if (!at) return empty;
     const row = { ...sale, soldAt: at };
-    return { recent: [row], added: cursor ? [] : [row], cursor: 1, serverTime: Date.now() };
+    const serverStartedAt = Date.now() + serverClockAhead;
+    // Deliver the order over a slow network, then sync on a poll with a slow database read.
+    if (delayed && cursor) await new Promise(resolve => setTimeout(resolve, 2100));
+    const serverTime = Date.now() + serverClockAhead;
+    if (delayed && !cursor) await new Promise(resolve => setTimeout(resolve, 2100));
+    return { recent: [row], added: cursor ? [] : [row], cursor: 1, serverStartedAt, serverTime };
   }) },
   play: async ({ canvas, userEvent }) => {
     const source = document.createElement("canvas");
@@ -78,7 +84,7 @@ export const CaptureOrder: Story = {
       ctx.fillStyle = shade;
       ctx.fillRect(0, 0, 160, 100);
       ctx.fillStyle = "white";
-      ctx.fillText(String(++tick), 2, 12);
+      if (shade === "red") ctx.fillText(String(++tick), 2, 12);
     }
     paint();
     const timer = setInterval(paint, 90);
@@ -86,7 +92,7 @@ export const CaptureOrder: Story = {
     const settings = spyOn(stream.getVideoTracks()[0], "getSettings").mockReturnValue({ displaySurface: "browser" });
     const picker = spyOn(navigator.mediaDevices, "getDisplayMedia").mockResolvedValue(stream);
     const originalFetch = window.fetch.bind(window);
-    let captured = false;
+    const uploads: { method?: string; type: string | null; show: string | null; frameAge: number; red: number; blue: number }[] = [];
     const upload = spyOn(window, "fetch").mockImplementation(async (url, options) => {
       if (url !== "/admin/whatnot/photos/10021") return originalFetch(url, options);
       const bitmap = await createImageBitmap(options!.body as Blob);
@@ -94,23 +100,37 @@ export const CaptureOrder: Story = {
       check.drawImage(bitmap, 0, 0);
       const [red,,blue] = check.getImageData(50, 50, 1, 1).data;
       bitmap.close();
-      captured = red > 190 && blue < 50 && new Headers(options!.headers).get("x-whatnot-show") === sale.showId;
+      const headers = new Headers(options!.headers);
+      const saleTime = document.querySelector("video")!.dataset.fixtureSaleTime!;
+      const frameAge = Date.parse(saleTime) - Date.parse(headers.get("x-frame-time") ?? "");
+      uploads.push({ method: options!.method, type: headers.get("content-type"), show: headers.get("x-whatnot-show"), frameAge, red, blue });
       return new Response(null, { status: 204 });
     });
     try {
       await userEvent.type(canvas.getByRole("textbox", { name: "Whatnot show link" }), "https://www.whatnot.com/live/" + sale.showId);
       await userEvent.click(canvas.getByRole("button", { name: "Choose show tab" }));
       await userEvent.click(await canvas.findByRole("button", { name: /This is my show/ }));
-      await expect(canvas.getByText("Sale photos on")).toBeVisible();
+      await waitFor(() => expect(canvas.getByText("Sale photos on")).toBeVisible(), { timeout: 5000 });
       const player = document.querySelector("video")!;
-      const start = player.currentTime;
-      await waitFor(() => expect(player.currentTime - start).toBeGreaterThan(1), { timeout: 5000 });
-      player.dataset.fixtureSaleTime = new Date().toISOString();
+      player.dataset.fixtureSaleTime = new Date(Date.now() + serverClockAhead).toISOString();
       shade = "blue";
+      if (delayed) await waitFor(() => expect(canvas.getByText(/Waiting for a faster connection/)).toBeVisible(), { timeout: 8000 });
+      await userEvent.click(await canvas.findByRole("button", { name: "Dismiss" }, { timeout: 8000 }));
       await waitFor(() => expect(canvas.getByText("Order 10021 · Photo saved.")).toBeVisible(), { timeout: 8000 });
-      await expect(captured).toBe(true);
-      await userEvent.click(canvas.getByRole("button", { name: "Stop sharing" }));
-      await expect(stream.getTracks()[0].readyState).toBe("ended");
+      await expect(uploads).toHaveLength(1);
+      const [photo] = uploads;
+      await expect(photo).toMatchObject({ method: "POST", type: "image/jpeg", show: sale.showId });
+      await expect(photo.frameAge).toBeGreaterThanOrEqual(0);
+      await expect(photo.frameAge).toBeLessThanOrEqual(1000);
+      await expect(photo.red).toBeGreaterThan(190);
+      await expect(photo.blue).toBeLessThan(50);
+      if (delayed) {
+        player.pause();
+        await waitFor(() => expect(canvas.getByText(/Waiting for video frames/)).toBeVisible(), { timeout: 3000 });
+      } else {
+        await userEvent.click(canvas.getByRole("button", { name: "Stop sharing" }));
+        await expect(stream.getTracks()[0].readyState).toBe("ended");
+      }
     } finally {
       clearInterval(timer);
       stream.getTracks().forEach(track => track.stop());
@@ -119,4 +139,7 @@ export const CaptureOrder: Story = {
       settings.mockRestore();
     }
   },
-};
+});
+
+export const CaptureOrder: Story = { ...captureStory(false) };
+export const DelayedCaptureOrder: Story = { ...captureStory(true) };
