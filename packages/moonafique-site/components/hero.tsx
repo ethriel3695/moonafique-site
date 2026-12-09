@@ -25,7 +25,7 @@ export function Hero() {
           <Button
             asChild
             size="lg"
-            className="bg-violet-700 text-white shadow-[0_0_18px_2px] shadow-violet-500/50 hover:bg-violet-800 hover:shadow-[0_0_24px_3px] hover:shadow-violet-500/60"
+            className="bg-violet-700 text-white shadow-[0_0_18px_2px] shadow-violet-500/25 hover:bg-violet-800 hover:shadow-[0_0_24px_3px] hover:shadow-violet-500/60"
           >
             <Link href="/#collections">
               See what we make <ArrowRight aria-hidden="true" />
