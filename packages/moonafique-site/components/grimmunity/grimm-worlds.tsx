@@ -15,7 +15,7 @@ export function GrimmWorldsCollection() {
         <h3 id={`${project.slug}-title`} className="mt-3 text-3xl">{project.title}</h3>
         <p className="mt-4 leading-7 text-[#eee1f4]">{project.description}</p>
         <div className="mt-5 border-y border-white/15 py-3"><ProjectCredits project={project} /></div>
-        <p className="mt-5 text-sm leading-6 text-[#d3c8d9]">We made this one for Grimmfest on Whatnot. The photos stay here after the show. Our monthly members get a separate release.</p>
+        <p className="mt-5 text-sm leading-6 text-[#d3c8d9]">We made this one for Grimmension Dimension on Whatnot. The photos stay here after the show. Our monthly members get a separate release.</p>
       </div>
     </article>
   </section>;

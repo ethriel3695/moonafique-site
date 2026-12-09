@@ -302,7 +302,7 @@ export function OfferView({
         {program?.id === "sandbox" && <SandboxBanner fixture={fixture} />}
         {grimm && (
           <aside
-            aria-label="Your subscription Grimm and Grimmfest"
+            aria-label="Your subscription Grimm and Grimmension Dimension"
             className="mb-8 flex items-start gap-4 rounded-3xl border border-primary/20 bg-primary/5 p-5 sm:p-6"
           >
             <Sparkles aria-hidden className="mt-1 size-6 shrink-0 text-primary" />
@@ -311,7 +311,7 @@ export function OfferView({
                 Already collect the Grimm of the Month?
               </p>
               <p className="mt-2 max-w-4xl text-sm leading-7 sm:text-base">
-                We make a <strong>different Grimm for the membership</strong> each month. You can still find the Grimm of the Month at our Grimmfest shows on Whatnot.
+                We make a <strong>different Grimm for the membership</strong> each month. You can still find the Grimm of the Month at our Grimmension Dimension shows on Whatnot.
               </p>
             </div>
           </aside>
@@ -338,7 +338,7 @@ export function OfferView({
             </p>
             {grimm && <nav aria-label="Explore Grimmunity" className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold text-primary">
               <a href="#membership-tiers" className="inline-flex min-h-11 items-center underline underline-offset-4">Monthly memberships</a>
-              <a href="#grimmfest" className="inline-flex min-h-11 items-center underline underline-offset-4">Grimmfest live shows</a>
+              <a href="#grimmfest" className="inline-flex min-h-11 items-center underline underline-offset-4">Grimmension Dimension live shows</a>
               <a href="#moonafique-houses" className="inline-flex min-h-11 items-center underline underline-offset-4">Moonafique houses</a>
               <a href="#grim-showcase" className="inline-flex min-h-11 items-center underline underline-offset-4">Past editions</a>
             </nav>}

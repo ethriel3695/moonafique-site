@@ -110,7 +110,7 @@ export type TeamProject = {
 export const novemberGrimmWorld: TeamProject = {
   slug: "november-grimm-world",
   title: "November Grimm World",
-  occasion: "November 2026 · Grimmfest",
+  occasion: "November 2026 · Grimmension Dimension",
   description: "A little autumn world, tucked inside a book. Open the leaf-decorated cover to discover a painted Grimm, tiny scenery, and a story waiting to unfold.",
   creators: [
     { slug: "keyara", role: "Design & painting" },

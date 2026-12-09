@@ -3,7 +3,7 @@ import { featuredShow, showAction, showDate, showDay, showTime, upcomingShows, t
 
 const shows: LiveShow[] = [
   { id: "second", title: "Second", series: "art", status: "scheduled", startsAt: "2026-11-08T15:00:00-07:00", href: "https://www.whatnot.com/live/second", description: "" },
-  { id: "first", title: "Grimmfest", series: "grimmfest", status: "scheduled", startsAt: "2026-11-07T20:00:00-07:00", href: "https://www.whatnot.com/live/first", description: "" },
+  { id: "first", title: "Grimmension Dimension", series: "grimmfest", status: "scheduled", startsAt: "2026-11-07T20:00:00-07:00", href: "https://www.whatnot.com/live/first", description: "" },
 ];
 
 describe("show schedule lifecycle", () => {

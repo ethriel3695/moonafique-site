@@ -53,7 +53,7 @@ export function NextShowCardView({ now, schedule, compact = false }: {
               {show ? showAction(show, now, schedule.trustLiveStatus) : "Find shows on Whatnot"}<ArrowUpRight aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
             </a></Button>
             {compact ? <Link href="/live-shows" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary underline-offset-4 hover:underline">All live shows <ArrowRight aria-hidden="true" className="size-4" /></Link>
-              : show?.series === "grimmfest" && <Link href="/grimmunity#grimmfest" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary underline-offset-4 hover:underline">Explore Grimmfest <ArrowRight aria-hidden="true" className="size-4" /></Link>}
+              : show?.series === "grimmfest" && <Link href="/grimmunity#grimmfest" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary underline-offset-4 hover:underline">Explore Grimmension Dimension <ArrowRight aria-hidden="true" className="size-4" /></Link>}
           </div>
         </div>
         <div className={`relative items-center justify-center bg-[#17131d] p-5 sm:p-6 ${compact ? "hidden md:flex" : "flex"}`}>
@@ -107,7 +107,7 @@ export function GrimmfestShowLink({ initialNow }: { initialNow: string }) {
   const show = featuredShow(now, shows, schedule.trustLiveStatus);
   const live = show?.status === "live" && schedule.trustLiveStatus;
   return <div className="mt-6 border-t border-white/20 pt-5">
-    <p className="text-sm font-semibold text-[#eee1f4]">{show ? <><span className="mb-2 block text-xs uppercase tracking-[.14em] text-[#d6b9eb]">{live ? "Grimmfest is live on Whatnot" : show.startsAt && showDay(show.startsAt) === showDay(now) ? "Today on Whatnot" : "Next Grimmfest"}</span><ShowTime show={show} /></> : schedule.state === "unavailable" ? "Find the latest Grimmfest dates on Whatnot." : "The next Grimmfest date will appear here when it’s scheduled on Whatnot."}</p>
+    <p className="text-sm font-semibold text-[#eee1f4]">{show ? <><span className="mb-2 block text-xs uppercase tracking-[.14em] text-[#d6b9eb]">{live ? "Grimmension Dimension is live on Whatnot" : show.startsAt && showDay(show.startsAt) === showDay(now) ? "Today on Whatnot" : "Next Grimmension Dimension"}</span><ShowTime show={show} /></> : schedule.state === "unavailable" ? "Find the latest Grimmension Dimension dates on Whatnot." : "The next Grimmension Dimension date will appear here when it’s scheduled on Whatnot."}</p>
     <a href={show?.href ?? allShowsUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex min-h-12 max-w-full items-center gap-2 rounded-full bg-[#f8f0fc] px-6 py-3 text-sm font-bold text-[#4c326d] hover:bg-white">
       {show ? showAction(show, now, schedule.trustLiveStatus) : "Follow Moonafique on Whatnot"}<ArrowUpRight aria-hidden="true" className="size-4" /><span className="sr-only"> (opens in a new tab)</span>
     </a>

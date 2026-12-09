@@ -11,7 +11,7 @@ type FeaturedProduct = {
 export const featuredProducts: readonly FeaturedProduct[] = [
   {
     id: "685750743",
-    note: "We painted Snowbunny for our December 5 Grimmfest, and a little pet bunny comes along. Open the listing in the Whatnot app to pre-bid.",
+    note: "We painted Snowbunny for our December 5 Grimmension Dimension, and a little pet bunny comes along. Open the listing in the Whatnot app to pre-bid.",
     // This show auction has inventory in the seller API, but its link and photo are only on the public listing.
     publicListing: {
       listingId: "TGlzdGluZ05vZGU6MjY2MzY1NzEwMw==",

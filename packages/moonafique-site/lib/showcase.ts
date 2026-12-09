@@ -36,7 +36,7 @@ export const showcaseFeatures: ShowcaseFeature[] = [
   },
   {
     id: 'moonafique-houses',
-    category: 'Grimmfest',
+    category: 'Grimmension Dimension',
     title: 'The four houses of Moonafique',
     description:
       'Each of our four houses has its own crest. Look closely at Glimmerfell’s and you’ll see a little door with stepping stones leading up to it.',

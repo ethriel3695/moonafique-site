@@ -97,7 +97,7 @@ export const AlreadyHasGrimmMembership: Story = {
   args: { existingMembershipName: "Grimmoire Collection" },
   loaders: [async ({ abortSignal }) => {
     const response = await fetch(filmSource, { signal: abortSignal });
-    if (!response.ok) throw new Error(`Could not load the Grimmfest film (HTTP ${response.status})`);
+    if (!response.ok) throw new Error(`Could not load the Grimmension Dimension film (HTTP ${response.status})`);
     return { film: await response.blob() };
   }],
   beforeEach: ({ loaded }) => {
@@ -121,7 +121,7 @@ export const AlreadyHasGrimmMembership: Story = {
       canvas.getByRole("link", { name: "Manage my membership" }),
     ).toHaveAttribute("href", "/account/grimmunity");
 
-    const video = canvas.getByLabelText<HTMLVideoElement>(/Grimmfest: August through October/);
+    const video = canvas.getByLabelText<HTMLVideoElement>(/Grimmension Dimension: August through October/);
     await expect(video).toBeInstanceOf(HTMLVideoElement);
     // The native timeline paints buffered progress even while the film is paused.
     await waitFor(async () => {

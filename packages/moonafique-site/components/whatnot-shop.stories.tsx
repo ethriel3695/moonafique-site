@@ -14,7 +14,7 @@ const grimm = {
 };
 const snowbunny = {
   id: "685750743", title: "Hand-painted Snowbunny Grimm and pet bunny",
-  note: "We painted Snowbunny for our December 5 Grimmfest, and a little pet bunny comes along. Open the listing in the Whatnot app to pre-bid.",
+  note: "We painted Snowbunny for our December 5 Grimmension Dimension, and a little pet bunny comes along. Open the listing in the Whatnot app to pre-bid.",
   image: "https://images.whatnot.com/fit-in/3840x0/filters:format(webp)/listings%2F0-First-4afda836-80d3-4999-8efd-91cc0e7f532b.jpeg",
   href: "https://www.whatnot.com/listing/TGlzdGluZ05vZGU6MjY2MzY1NzEwMw%3D%3D",
 };

@@ -13,11 +13,11 @@ export function Grimmfest({ initialNow }: { initialNow: string }) {
     <div className="grid gap-10 p-6 sm:p-10 lg:grid-cols-[1.2fr_.8fr] lg:items-center lg:p-12">
       <div>
         <p className="text-xs font-bold uppercase tracking-[.22em] text-[#d6b9eb]">A gathering in our Grimm world</p>
-        <h2 id="grimmfest-title" className="mt-5 text-4xl leading-tight sm:text-6xl">Welcome to<br /><span className="text-[#d6b9eb]">Grimmfest.</span></h2>
+        <h2 id="grimmfest-title" className="mt-5 text-4xl leading-tight sm:text-6xl">Welcome to<br /><span className="text-[#d6b9eb]">Grimmension Dimension.</span></h2>
         <p className="mt-6 max-w-xl text-lg leading-8 text-[#eee1f4]">Painted characters. Matching companions. Come spend an evening with the Grimms and the people behind them.</p>
-        <p className="mt-4 max-w-xl text-sm leading-7 text-[#d3c8d9]">Grimmfest is our live Whatnot gathering. Everyone is welcome; a paid membership isn’t required. Our Whatnot editions and monthly Grimm memberships are separate collections.</p>
+        <p className="mt-4 max-w-xl text-sm leading-7 text-[#d3c8d9]">Grimmension Dimension is our live Whatnot gathering. Everyone is welcome; a paid membership isn’t required. Our Whatnot editions and monthly Grimm memberships are separate collections.</p>
         <GrimmfestShowLink initialNow={initialNow} />
-        <nav aria-label="Explore Grimmfest" className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold">
+        <nav aria-label="Explore Grimmension Dimension" className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold">
           <a href="#grim-showcase" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4">Past Grimm editions <ArrowRight className="size-4" aria-hidden="true" /></a>
           <a href="#yule-grimms" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4">Meet the Yule Grimms <ArrowRight className="size-4" aria-hidden="true" /></a>
           <a href="#grimm-worlds" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4">The Grimm Worlds collection <ArrowRight className="size-4" aria-hidden="true" /></a>

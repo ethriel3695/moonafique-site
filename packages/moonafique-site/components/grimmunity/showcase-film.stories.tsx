@@ -20,7 +20,7 @@ export const CapturePoster: Story = {
     (Story) => <FilmPlaybackContext.Provider value="poster"><Story /></FilmPlaybackContext.Provider>,
   ],
   play: async ({ canvas }) => {
-    const poster = canvas.getByRole("img", { name: /Grimmfest: August through October/ });
+    const poster = canvas.getByRole("img", { name: /Grimmension Dimension: August through October/ });
     await expect(poster).toHaveAttribute("src", "/showcase/grim-of-the-month-film-poster.jpg");
     await expect(canvas.getByRole("button", { name: "Play video" })).toBeVisible();
   },

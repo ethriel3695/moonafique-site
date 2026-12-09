@@ -6,7 +6,7 @@ import { LiveShowsProvider } from "@/components/live-shows-provider";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Live Shows | Moonafique",
-  description: "Find Moonafique’s next Whatnot show, explore Grimmfest, and revisit our Print Wars creations. Collectible characters, original art, and conversation.",
+  description: "Find Moonafique’s next Whatnot show, explore Grimmension Dimension, and revisit our Print Wars creations. Collectible characters, original art, and conversation.",
   alternates: { canonical: "/live-shows" },
 };
 

@@ -16,7 +16,7 @@ function render(schedule: LiveSchedule) {
 }
 
 describe("server-rendered show experience", () => {
-  it("renders the same imported date and viewer link in the next-show and Grimmfest features", () => {
+  it("renders the same imported date and viewer link in the next-show and Grimmension Dimension features", () => {
     const html = render({ shows: [show], syncedAt: initialNow });
     expect(html.match(/8:00 PM MST/g)).toHaveLength(2);
     expect(html.match(/href="https:\/\/www.whatnot.com\/live\/show"/g)).toHaveLength(2);
@@ -50,14 +50,14 @@ describe("server-rendered show experience", () => {
     expect(html).toContain("8:00 PM MST");
     expect(html).toContain("refreshes once a day");
     expect(html).not.toContain("Live now on Whatnot");
-    expect(html).not.toContain("Grimmfest is live on Whatnot");
+    expect(html).not.toContain("Grimmension Dimension is live on Whatnot");
     expect(html).not.toContain("trouble refreshing");
   });
 
   it("can feature a current spontaneous live show without inventing a start time", () => {
     const html = render({ shows: [{ ...show, status: "live", startsAt: null }], syncedAt: initialNow });
     expect(html).toContain("Live now on Whatnot");
-    expect(html).toContain("Grimmfest is live on Whatnot");
+    expect(html).toContain("Grimmension Dimension is live on Whatnot");
     expect(html).toContain("Watch on Whatnot");
     expect(html).not.toContain("8:00 PM MST");
   });

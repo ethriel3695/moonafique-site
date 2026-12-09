@@ -63,7 +63,7 @@ export function financialSummary(rows: LedgerRow[]) {
 }
 export function showSeries(title: string) {
   if (/print[\s-]*wars/i.test(title)) return "Print Wars";
-  if (/grimm?[\s-]*fest/i.test(title)) return "Grimmfest";
+  if (/grimm?[\s-]*fest|grimmension\s+dimension/i.test(title)) return "Grimmension Dimension";
   if (/\baceos?\b|art cards?/i.test(title)) return "Art / ACEO";
   return "Other shows";
 }

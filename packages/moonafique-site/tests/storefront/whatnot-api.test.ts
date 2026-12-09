@@ -4,7 +4,7 @@ import { emptySchedule, featuredShow, scheduleState, showAction, trustScheduleLi
 
 const id = (n: number) => `85b8e152-e819-4cca-baf8-${n.toString().padStart(12, "0")}`;
 const show = (n: number, extra: Record<string, unknown> = {}) => ({
-  id: id(n), title: "Grimm-Fest Extravaganza", status: "scheduled", visibility: "public",
+  id: id(n), title: "Grimmension Dimension Extravaganza", status: "scheduled", visibility: "public",
   scheduled_start_at: "2026-11-08T03:00:00.000Z",
   url: "https://www.whatnot.com/dashboard/lives/edit/private-dashboard",
   description: "Raw provider copy is not automatically published.", ...extra,
@@ -109,7 +109,7 @@ describe("official Whatnot schedule import", () => {
 
 describe("schedule freshness and live status", () => {
   const now = new Date("2026-11-08T04:00:00Z");
-  const live: LiveShow = { id: id(1), title: "Grimmfest", series: "grimmfest", status: "live", startsAt: null, href: `https://www.whatnot.com/live/${id(1)}`, description: "" };
+  const live: LiveShow = { id: id(1), title: "Grimmension Dimension", series: "grimmfest", status: "live", startsAt: null, href: `https://www.whatnot.com/live/${id(1)}`, description: "" };
 
   it("keeps daily snapshots current, warns after a day, and hides dates after two days", () => {
     expect(scheduleState(emptySchedule, now)).toBe("unavailable");
