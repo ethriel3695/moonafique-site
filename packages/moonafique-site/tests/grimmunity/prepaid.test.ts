@@ -1169,3 +1169,15 @@ it("ships past Grimmoire releases in order without moving billing, shipping, or 
     { batch: "2027-04", design: "2027-02" },
   ]);
 });
+
+it("recognizes a released rolling Grimm on a draft schedule and hides unused drafts", async () => {
+  vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "open");
+  await pool.query("UPDATE grim.editions SET state='draft'");
+  await firstPaid();
+  now = new Date("2027-01-02T18:00:00Z");
+  const current = (await pool.query("SELECT * FROM grim.editions WHERE month='2027-01'")).rows[0];
+  const { keeperReleases } = await import("../../lib/grimmunity/keeper-releases");
+  expect(await keeperReleases(pool, current, now)).toEqual([{ month: "2027-01" }, { month: "2026-11" }]);
+  await pool.query("UPDATE grim.editions SET state='vaulted' WHERE month='2026-11'");
+  expect(await keeperReleases(pool, current, now)).toEqual([{ month: "2027-01" }]);
+});

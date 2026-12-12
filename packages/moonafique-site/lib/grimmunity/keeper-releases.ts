@@ -30,17 +30,21 @@ async function availablePastReleases(
   claim?: { memberId: string; month: string; rolling: boolean },
 ) {
   const past = await db.query<{ month: string }>(
-    `WITH releases AS (
-       SELECT month, period_open, period_close,
-              (tier_allocations->'grimm_keeper'->>'capacity')::int AS capacity
-       FROM grim.editions WHERE program_id=$1 AND period_close<=$2
-         AND ($3::text IS NULL OR month=$3)
-         AND (state IN ('open','closed') OR (state='draft' AND $4))
-         AND tier_allocations ? 'grimm_keeper'
-     ), commitments AS (
+    `WITH allocated AS (
        SELECT COALESCE(i.tier_snapshot->>'keeper_release',batch.month) AS month, i.membership_id
        FROM grim.entitlements i JOIN grim.editions batch ON batch.id=i.edition_id
        WHERE batch.program_id=$1 AND i.allocated AND i.tier_snapshot->>'id'='grimm_keeper'
+     ), releases AS (
+       SELECT month, period_open, period_close,
+              (tier_allocations->'grimm_keeper'->>'capacity')::int AS capacity
+       FROM grim.editions edition WHERE program_id=$1 AND period_close<=$2
+         AND ($3::text IS NULL OR month=$3)
+         -- Rolling enrollment can release a design on an existing draft schedule.
+         AND (state IN ('open','closed') OR (state='draft' AND
+           ($4 OR EXISTS (SELECT 1 FROM allocated a WHERE a.month=edition.month))))
+         AND tier_allocations ? 'grimm_keeper'
+     ), commitments AS (
+       SELECT month, membership_id FROM allocated
        UNION
        SELECT e.month, r.membership_id FROM grim.reservations r
        JOIN grim.memberships m ON m.id=r.membership_id

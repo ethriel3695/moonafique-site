@@ -15,7 +15,7 @@ Schedules and edition allocations cannot change after a reservation or payment r
 
 ## Grimmoire Collection starting releases
 
-New members can start with this month’s Grimm or any earlier available design, newest first. A past month must have a saved open or closed edition with unused Keeper capacity. Draft and vaulted editions stay out of the picker. Checkout holds the available designs from the selected month through the current month in chronological order. If a month was already sold out or vaulted, the sequence skips it. Existing members continue on their original schedule.
+New members can start with this month’s Grimm or any earlier available design, newest first. A past month must have unused Keeper capacity and an open or closed edition. A draft schedule also qualifies if a paid Grimmoire order already received that design through rolling enrollment. Unused drafts and vaulted editions stay out of the picker. Checkout holds the available designs from the selected month through the current month in chronological order. If a month was already sold out or vaulted, the sequence skips it. Existing members continue on their original schedule.
 
 Select the current **packing month** in the dashboard. Check the design on each order or the **Grimmoire release** column in the packing CSV before picking a Grimm. For example, someone joining in January with a November start receives November’s design in the January batch and December’s design in the February batch. Billing, address deadlines and shipping still follow the packing month.
 
