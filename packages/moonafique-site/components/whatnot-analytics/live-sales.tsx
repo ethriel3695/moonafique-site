@@ -13,7 +13,7 @@ function amount(sale: LiveSale) {
 export function LiveSales({ initial, configured, poll }: {
   initial: LiveFeed; configured: boolean; poll: (cursor: number) => Promise<LiveFeed>;
 }) {
-  const { url, setUrl, phase, message, setVideo, select, confirm, stop, onOrders } = useSalePhotos();
+  const { url, setUrl, phase, receivingFrames, message, setVideo, select, confirm, stop, onOrders } = useSalePhotos();
   const [recent, setRecent] = useState(initial.recent);
   const [queue, setQueue] = useState<LiveSale[]>([]);
   const [offline, setOffline] = useState(false);
@@ -30,7 +30,7 @@ export function LiveSales({ initial, configured, poll }: {
         cursor = result.cursor;
         delay = result.added.length === 50 ? 100 : 2500;
         setRecent(result.recent);
-        onOrders(result.added, result.serverTime, performance.now() - start);
+        onOrders(result, performance.now() - start);
         const fresh = result.added.filter(sale => sale.soldAt && Date.now() - Date.parse(sale.soldAt) < 5 * 60_000 && !/cancel|refund/i.test(sale.status));
         if (fresh.length) setQueue(current => [...current, ...fresh]);
         setOffline(false);
@@ -68,7 +68,8 @@ export function LiveSales({ initial, configured, poll }: {
       {phase === "off" ? <Button type="button" variant="outline" onClick={select} disabled={!configured}>Choose show tab</Button> :
         <div className="flex flex-wrap items-center gap-3">
           {phase === "preview" && <Button onClick={confirm}>This is my show · start photos</Button>}
-          {phase === "on" && <strong>Sale photos on</strong>}
+          {phase === "on" && <strong role="status">{receivingFrames ? "Sale photos on" :
+            "Waiting for video frames. Keep Live Sales visible and the shared show playing."}</strong>}
           <Button variant="outline" onClick={stop}>Stop sharing</Button></div>}
       {message && <p role="status" className="text-sm">{message}</p>}
     </section>

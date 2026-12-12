@@ -1,10 +1,18 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LiveSale } from "@/lib/whatnot-analytics/live-store";
-import { saleFrame, whatnotShowId } from "@/lib/whatnot-analytics/photo-times";
+import type { LiveFeed, LiveSale } from "@/lib/whatnot-analytics/live-store";
+import { maxFrameAge, saleFrame, whatnotShowId } from "@/lib/whatnot-analytics/photo-times";
 
 type Frame = { at: number; pixels: Blob };
-type Session = { stream: MediaStream; show: string; frames: Frame[]; armed: boolean };
+type Session = {
+  stream: MediaStream;
+  show: string;
+  frames: Frame[];
+  armed: boolean;
+  clock?: { offset: number; measuredAt: number };
+  pending: Map<string, { order: LiveSale; saleAt: number; receivedAt: number }>;
+};
+const bufferDuration = 30_000;
 const clock = () => performance.timeOrigin + performance.now();
 
 async function upload(order: LiveSale, frame: Frame, serverFrameTime: number) {
@@ -25,6 +33,7 @@ async function upload(order: LiveSale, frame: Frame, serverFrameTime: number) {
 export function useSalePhotos() {
   const [url, setUrl] = useState("");
   const [phase, setPhase] = useState<"off" | "selecting" | "preview" | "on">("off");
+  const [receivingFrames, setReceivingFrames] = useState(false);
   const [message, setMessage] = useState("");
   const video = useRef<HTMLVideoElement>(null);
   const setVideo = useCallback((element: HTMLVideoElement | null) => { video.current = element; }, []);
@@ -64,7 +73,7 @@ export function useSalePhotos() {
         if (generation.current === token) { setPhase("off"); setMessage("Choose a browser tab in the sharing dialog."); }
         return;
       }
-      active.current = { stream, show, frames: [], armed: false };
+      active.current = { stream, show, frames: [], armed: false, pending: new Map() };
       track.addEventListener("ended", () => { if (generation.current === token) stop(); }, { once: true });
       if (!video.current) throw Error("Missing preview");
       video.current.srcObject = stream;
@@ -97,31 +106,61 @@ export function useSalePhotos() {
       canvas.toBlob(pixels => {
         busy = false;
         if (!pixels || pixels.size > 512 * 1024 || active.current !== session || !session.armed) return;
-        session.frames = session.frames.filter(f => f.at >= at - 30000);
+        session.frames = session.frames.filter(f => f.at >= at - bufferDuration);
         session.frames.push({ pixels, at });
       }, "image/jpeg", 0.76);
     }
     handle = player.requestVideoFrameCallback(sample);
-    return () => player.cancelVideoFrameCallback(handle);
+    const checkFrames = setInterval(() => {
+      const lastFrame = session.frames.at(-1);
+      setReceivingFrames(!!lastFrame && clock() - lastFrame.at <= maxFrameAge);
+    }, 500);
+    return () => { player.cancelVideoFrameCallback(handle); clearInterval(checkFrames); };
   }, [phase]);
   function confirm() {
     if (!active.current || !video.current?.videoWidth) return;
     active.current.armed = true;
+    setReceivingFrames(false);
     setMessage("Listening for sales from the selected show.");
     setPhase("on");
   }
-  const onOrders = useCallback((orders: LiveSale[], serverTime: number | undefined, elapsed: number) => {
+  const onOrders = useCallback((feed: LiveFeed, elapsed: number) => {
     const session = active.current;
     if (!session?.armed) return;
-    const offset = serverTime === undefined ? 0 : serverTime - (clock() - elapsed / 2);
-    for (const order of orders) {
-      if (order.showId.toLowerCase() !== session.show || !order.soldAt || order.hasPhoto || /refund|cancel/i.test(order.status)) continue;
-      const frame = elapsed > 1800 ? undefined : saleFrame(session.frames, Date.parse(order.soldAt) - offset);
-      if (!frame) { setMessage("Order " + order.id + " received. No frame close enough to the sale time."); continue; }
+    const { serverStartedAt, serverTime } = feed;
+    const serverWork = serverTime === undefined || serverStartedAt === undefined ? 0 : serverTime - serverStartedAt;
+    // Only the transit time contributes uncertainty when comparing the two clocks.
+    const transit = Math.max(0, elapsed - serverWork);
+    const now = clock();
+    if (serverTime !== undefined && transit <= 1800) {
+      session.clock = { offset: serverTime - (now - transit / 2), measuredAt: now };
+    }
+    for (const order of feed.added) {
+      if (!order.soldAt || order.hasPhoto || /refund|cancel/i.test(order.status)) continue;
+      if (order.showId.toLowerCase() !== session.show) {
+        setMessage("A sale arrived from another show. Check that the shared tab and the pasted show link match.");
+        continue;
+      }
+      session.pending.set(order.id, { order, saleAt: Date.parse(order.soldAt), receivedAt: now });
+    }
+    for (const [id, { order, saleAt, receivedAt }] of session.pending) {
+      if (now - receivedAt > bufferDuration) {
+        session.pending.delete(id);
+        setMessage("Order " + id + " · Photo missed. The video buffer expired while syncing the sale time.");
+        continue;
+      }
+      if (!session.clock || now - session.clock.measuredAt > bufferDuration) {
+        setMessage("Waiting for a faster connection to match the photo to order " + id + ".");
+        continue;
+      }
+      session.pending.delete(id);
+      const { offset } = session.clock;
+      const frame = saleFrame(session.frames, saleAt - offset);
+      if (!frame) { setMessage("Order " + id + " · Photo missed. No video frame was available within one second before the sale."); continue; }
       void upload(order, frame, Math.floor(frame.at + offset)).then(saved => {
         if (active.current === session) setMessage("Order " + order.id + (saved ? " · Photo saved." : " · Photo upload failed. Check your connection and staff sign-in."));
       });
     }
   }, []);
-  return { url, setUrl, phase, message, setVideo, select, confirm, stop, onOrders };
+  return { url, setUrl, phase, receivingFrames, message, setVideo, select, confirm, stop, onOrders };
 }
