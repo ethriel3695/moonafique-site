@@ -13,6 +13,16 @@ Updated October 25, 2026. Use [the staff dashboard](https://www.moonafique.com/a
 
 Schedules and edition allocations cannot change after a reservation or payment references an edition. Never reopen a vaulted edition to handle a late payment. A missing edition or late recovery requires review.
 
+## Grimmoire Collection starting releases
+
+New members can start with this month’s Grimm or any earlier available design, newest first. A past month must have a saved open or closed edition with unused Keeper capacity. Draft and vaulted editions stay out of the picker. Checkout holds the available designs from the selected month through the current month in chronological order. If a month was already sold out or vaulted, the sequence skips it. Existing members continue on their original schedule.
+
+Select the current **packing month** in the dashboard. Check the design on each order or the **Grimmoire release** column in the packing CSV before picking a Grimm. For example, someone joining in January with a November start receives November’s design in the January batch and December’s design in the February batch. Billing, address deadlines and shipping still follow the packing month.
+
+### Adding a release photo
+
+Add an entry to the server-side `photos` map in `packages/moonafique-site/lib/grimmunity/keeper-releases.ts` using the edition month, image source and actual Boise release date. For example, a November 15 release would use `"2026-11": { src: "/showcase/november-grimmoire.jpg", releasedOn: "2026-11-15" }`. The signup page receives the URL starting January 15 at midnight in Boise. When the target month is shorter, the last day of that month is used. A missing photo or invalid date leaves the moon icon in place. Files in `public/` are directly accessible by URL, so keep embargoed originals out of that folder until they can be public.
+
 ## Pack a paid order
 
 1. Select the month and review each paid order's saved tier and included contents.

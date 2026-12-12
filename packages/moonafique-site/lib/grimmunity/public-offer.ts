@@ -1,6 +1,7 @@
 import { enrollmentAllowed, rollingEnrollment, rollingMembershipsConfigured } from "./rolling-enrollment";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { database, one } from "./db";
+import { keeperReleases } from "./keeper-releases";
 import { publicOffer } from "./queries";
 import { publicTierCopy, type ClubId, type Tier } from "./tiers";
 
@@ -33,18 +34,22 @@ export async function publicOfferProps(club: ClubId) {
       // The offer still loads if this lookup fails. Checkout enforces the limit.
     }
   }
+  const edition = rollingEnrollment(club) ? signupEdition : editions.find(
+    (edition) => edition.enrollment_open <= now && edition.enrollment_close > now,
+  );
+  const releases = club === "grimm" && displayedProgram?.enabled && edition &&
+    !existingMembershipName && signedIn
+    ? await keeperReleases(database(), edition, now) : undefined;
   return {
     program: displayedProgram,
+    keeperReleases: releases,
     existingMembershipName,
     signedIn,
     availability,
     availabilityEditionId,
     interestEnabled: process.env.GRIM_INTEREST_ENABLED === "true",
     rolling: rollingMembershipsConfigured(club),
-    edition: rollingEnrollment(club) ? signupEdition : editions.find(
-      (edition) =>
-        edition.enrollment_open <= now && edition.enrollment_close > now,
-    ),
+    edition,
     nextEdition: editions.find((edition) => edition.enrollment_open > now),
   };
 }

@@ -14,6 +14,7 @@ import {
 
 type Args = {
   membership: StoryTierId;
+  releases?: "current" | "past" | "missing";
   shippingDollars: number;
   quoteState: "not_quoted" | "quoted" | "loading" | "failed" | "expired";
   showAllTiers: boolean;
@@ -25,6 +26,7 @@ function SignupExample(args: Args) {
   const cents = Math.round(args.shippingDollars * 100);
   const fixtureState: JoinFormFixtureState = {
     tierId: tier.id,
+    keeperMonth: args.releases === "missing" ? "2026-10" : undefined,
     address: storyAddress,
     preferredColors: storyPreferences.preferred_colors,
     avoidedColors: storyPreferences.avoided_colors.join(", "),
@@ -62,6 +64,11 @@ function SignupExample(args: Args) {
         key={JSON.stringify(args)}
         fixture
         fixtureState={fixtureState}
+        keeperReleases={args.releases === "current" ? [{ month: "2027-01" }] : [
+          { month: "2027-01" },
+          { month: "2026-12" },
+          { month: "2026-11", image: "/showcase/eliza-custom-grimm-front.jpg" },
+        ]}
         tiers={args.showAllTiers ? sandboxTiers : [tier]}
         currency="usd"
         countries={["US"]}
@@ -203,4 +210,41 @@ export const ShippingQuoteFailed: Story = { args: { quoteState: "failed" } };
 export const ShippingQuoteExpired: Story = { args: { quoteState: "expired" } };
 export const KeeperSoldOut: Story = {
   args: { membership: "grimm_keeper", soldOut: true },
+};
+
+export const ChoosePastGrimm: Story = {
+  args: { membership: "grimm_keeper", releases: "past" },
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByRole("radio", { name: "January 2027" })).toBeChecked();
+    await expect(canvas.getByRole("img", { name: "November 2026 Grimmoire Grimm" })).toBeVisible();
+    await expect(canvas.queryByRole("img", { name: /December/ })).not.toBeInTheDocument();
+    const consent = canvas.getByRole("checkbox", { name: /I agree/ });
+    await userEvent.click(consent);
+    await userEvent.click(canvas.getByRole("radio", { name: "November 2026" }));
+    await expect(consent).not.toBeChecked();
+    await expect(canvas.getByText("First Grimm · November 2026")).toBeVisible();
+    await expect(canvas.getByText("Next Grimm · December 2026")).toBeVisible();
+  },
+};
+export const CurrentGrimmOnly: Story = {
+  args: { membership: "grimm_keeper", releases: "current" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/start with the current release, January 2027/)).toBeVisible();
+    await expect(canvas.queryByRole("radio", { name: "January 2027" })).not.toBeInTheDocument();
+  },
+};
+export const SavedGrimmSoldOut: Story = {
+  args: { membership: "grimm_keeper", releases: "missing" },
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("no longer available");
+    await userEvent.click(canvas.getByRole("radio", { name: "December 2026" }));
+    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+    await expect(canvas.getByText("Next Grimm · January 2027")).toBeVisible();
+  },
+};
+export const CheckingShippingForGrimmoire: Story = {
+  args: { membership: "grimm_keeper", quoteState: "loading" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("radio", { name: "November 2026" })).toBeDisabled();
+  },
 };

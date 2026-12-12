@@ -202,6 +202,7 @@ export function OfferView({
   interestEnabled = false,
   availability = {},
   availabilityEditionId = null,
+  keeperReleases,
   club = "grimm",
   existingMembershipName,
   signedIn = false,
@@ -215,6 +216,7 @@ export function OfferView({
   interestEnabled?: boolean;
   availability?: TierAvailability;
   availabilityEditionId?: string | null;
+  keeperReleases?: import("@/lib/grimmunity/keeper-releases").KeeperRelease[];
   club?: ClubId;
   existingMembershipName?: string;
   signedIn?: boolean;
@@ -269,6 +271,11 @@ export function OfferView({
                     </div>
                     <h3 className="text-2xl">{tier.name}</h3>
                     <p className="mt-3 text-sm leading-6">{tier.description}</p>
+                    {tier.id === "grimm_keeper" && (
+                      <p className="mt-3 text-sm font-semibold leading-6">
+                        Start with this month’s Grimm or choose an earlier release while copies last.
+                      </p>
+                    )}
                     <p className="mt-6 text-3xl font-bold">
                       {money({ amount: tier.amount, currency: "usd" })}
                       <span className="text-sm font-normal"> / month</span>
@@ -485,6 +492,7 @@ export function OfferView({
           ) : open && program && edition ? (
             <JoinForm
               key={`${program.id}:${club}:${edition.id}`}
+              keeperReleases={grimm ? keeperReleases : undefined}
               draftScope={`${program.id}:${club}:${edition.id}`}
               tiers={program.tiers.filter((tier) => tierClub(tier) === club)}
               availability={availability}

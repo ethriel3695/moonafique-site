@@ -32,8 +32,12 @@ export async function saveEdition(c: Grimmunity, actor: string, raw: unknown) {
       prior &&
       (await one(
         db,
-        "SELECT id FROM grim.reservations WHERE edition_id=$1 UNION SELECT id FROM grim.fulfillments WHERE edition_id=$1 LIMIT 1",
-        [prior.id],
+        `SELECT id FROM grim.reservations WHERE edition_id=$1 OR
+           (program_id=$2 AND tier_snapshot->'keeper_sequence' ? $3)
+         UNION SELECT f.id FROM grim.fulfillments f JOIN grim.entitlements i USING(invoice_id)
+           JOIN grim.memberships m ON m.id=f.membership_id
+           WHERE f.edition_id=$1 OR (m.program_id=$2 AND i.tier_snapshot->>'keeper_release'=$3) LIMIT 1`,
+        [prior.id, c.mode, v.month],
       ))
     )
       throw new ClubError("edition_schedule_locked");
@@ -104,12 +108,24 @@ export async function setEditionState(
         e.retained_copies !== p.retained_copies)
     )
       throw new ClubError("enrollment_closed");
+    // A past design may be promised to a member in a later packing batch.
+    if (v.state === "vaulted" && await one(db,
+      `SELECT r.id FROM grim.reservations r
+       JOIN grim.memberships m ON m.id=r.membership_id
+       JOIN grim.editions batch ON batch.id=r.edition_id
+       WHERE r.program_id=$1 AND r.tier_snapshot ? 'keeper_sequence'
+         AND (r.tier_snapshot->'keeper_sequence' ? $2 OR batch.month<$2)
+         AND (r.state IN ('creating','open','review') OR (r.state='converted' AND m.seat_held))
+         AND NOT EXISTS (SELECT 1 FROM grim.entitlements i WHERE i.membership_id=m.id
+           AND i.allocated AND i.tier_snapshot->>'keeper_release'=$2) LIMIT 1`,
+      [c.mode, e.month]))
+      throw new ClubError("keeper_release_reserved");
     if (
       v.state === "vaulted" &&
       (await one(
         db,
-        "SELECT f.id FROM grim.fulfillments f JOIN grim.entitlements i ON i.invoice_id=f.invoice_id WHERE f.edition_id=$1 AND f.state<>'shipped' AND (i.financial_state<>'refunded' OR EXISTS(SELECT 1 FROM grim.exceptions x WHERE x.membership_id=f.membership_id AND x.resolved_at IS NULL AND (x.invoice_id=f.invoice_id OR x.invoice_id IS NULL))) LIMIT 1",
-        [e.id],
+        "SELECT f.id FROM grim.fulfillments f JOIN grim.entitlements i ON i.invoice_id=f.invoice_id JOIN grim.memberships m ON m.id=f.membership_id WHERE (f.edition_id=$1 OR (m.program_id=$2 AND i.tier_snapshot->>'keeper_release'=$3)) AND f.state<>'shipped' AND (i.financial_state<>'refunded' OR EXISTS(SELECT 1 FROM grim.exceptions x WHERE x.membership_id=f.membership_id AND x.resolved_at IS NULL AND (x.invoice_id=f.invoice_id OR x.invoice_id IS NULL))) LIMIT 1",
+        [e.id, c.mode, e.month],
       ))
     )
       throw new ClubError("unfulfilled_paid_editions");

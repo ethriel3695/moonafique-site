@@ -286,3 +286,16 @@ export const ACEOAvailabilityUnknown: Story = {
     await expect(canvas.queryByText(/spots left/)).not.toBeInTheDocument();
   },
 };
+
+export const GrimmoireStartingRelease: Story = {
+  args: { keeperReleases: [{ month: "2026-11" }, { month: "2026-10" }] },
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.queryByRole("radio", { name: "October 2026" })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("radio", { name: "Grimmoire Collection" }));
+    await expect(canvas.getByRole("radio", { name: "November 2026" })).toBeChecked();
+    await userEvent.click(canvas.getByRole("radio", { name: "October 2026" }));
+    await expect(canvas.getByText("Next Grimm · November 2026")).toBeVisible();
+    await userEvent.click(canvas.getByRole("radio", { name: "The Grimm Path" }));
+    await expect(canvas.queryByRole("radio", { name: "October 2026" })).not.toBeInTheDocument();
+  },
+};

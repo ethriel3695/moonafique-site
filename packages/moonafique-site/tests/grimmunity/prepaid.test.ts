@@ -1,6 +1,8 @@
 import { beforeAll, beforeEach, afterAll, afterEach, expect, it, vi } from "vitest";
 import { randomUUID, createHmac } from "node:crypto";
 import { Pool } from "pg";
+import * as storage from "../../lib/grimmunity/db";
+import { accountView, adminView } from "../../lib/grimmunity/queries";
 import { migrate } from "../../lib/grimmunity/migrations";
 import { seedSandbox } from "../../lib/grimmunity/fixtures";
 import { Grimmunity } from "../../lib/grimmunity/service";
@@ -491,7 +493,8 @@ it("missing prepaid coverage prevents a shipping-only payment from granting a de
   await collectRenewal(c, cycle.invoice_id, true);
   expect(billing.payCalls).toBe(0);
 });
-async function join(months: BillingMonths = 12, tierId: Tier["id"] = "grimm_keeper") {
+async function join(months: BillingMonths = 12, tierId: Tier["id"] = "grimm_keeper",
+  keeperStart?: { month: string; current: string }) {
   const quote = await quoteMembership(c, shipping, "collector", {
     tierId,
     address: delivery,
@@ -501,6 +504,7 @@ async function join(months: BillingMonths = 12, tierId: Tier["id"] = "grimm_keep
     {
       requestKey: randomUUID(),
       tierId,
+      keeperStart,
       billingMonths: months,
       termsVersion: "sandbox-review-v1",
       country: "US",
@@ -1117,4 +1121,51 @@ it("confirms a verified, paid ACEO signup when staff need to review its first de
   expect(messages).toHaveLength(2);
   expect(messages[1].text).toContain("ACEO Prints");
   expect(messages[1].text).toContain("Your first delivery is under review.");
+});
+
+it("ships past Grimmoire releases in order without moving billing, shipping, or the packing batch", async () => {
+  vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "open");
+  await pool.query("UPDATE grim.program SET fulfillment_lead_days=7");
+  now = new Date("2027-01-02T18:00:00Z");
+  billing.firstPeriodStart = now.getTime() / 1000;
+  const m = await join(6, "grimm_keeper", { current: "2027-01", month: "2026-11" });
+  expect(m.tier_snapshot.keeper_sequence).toEqual(["2026-11", "2026-12", "2027-01"]);
+  billing.markPaid("in_initial");
+  await c.reconcileInvoice("in_initial");
+  await c.reconcileInvoice("in_initial");
+  const first = (await pool.query("SELECT * FROM grim.fulfillments")).rows[0];
+  expect(first.ship_by).toEqual(new Date("2027-01-09T18:00:00Z"));
+  vi.stubEnv("GRIM_MODE", "sandbox");
+  const connection = vi.spyOn(storage, "database").mockReturnValue(pool);
+  try {
+    expect((await accountView("collector")).orders[0].month).toBe("2026-11");
+    const batch = await adminView("2027-01");
+    expect(batch.orders[0].title).toContain("2026-11");
+    expect(batch.orders[0].edition_id).toBe(batch.edition?.id);
+  } finally {
+    connection.mockRestore();
+  }
+  await c.lockOrder("staff", first.id);
+  expect(await c.packingCSV("staff", first.edition_id)).toContain("2026-11");
+  expect((await pool.query("SELECT body FROM grim.staff_signup_notices")).rows[0].body).toContain("November 2026");
+  for (let n = 1; n <= 3; n++) {
+    now = new Date(Date.UTC(2027, n, 2, 18));
+    const invoice = billing.makeInvoice(m, m.tier_snapshot, m.subscription_id!, `in_next_${n}`,
+      now.getTime() / 1000, Date.UTC(2027, n + 1, 2, 18) / 1000, false);
+    await prepareRenewal(c, shipping, m.id, invoice.id);
+    await finishRenewal(c, invoice.id);
+    const cycle = (await pool.query<BillingCycle>("SELECT * FROM grim.billing_cycles WHERE invoice_id=$1", [invoice.id])).rows[0];
+    expect(cycle.membership_amount).toBe(0);
+    await delivered(cycle);
+    now = new Date(cycle.charge_at!);
+    await collectRenewal(c, invoice.id, true);
+  }
+  expect((await pool.query(`SELECT e.month AS batch,i.tier_snapshot->>'keeper_release' AS design
+    FROM grim.fulfillments f JOIN grim.entitlements i USING(invoice_id)
+    JOIN grim.editions e ON e.id=f.edition_id ORDER BY e.month`)).rows).toEqual([
+    { batch: "2027-01", design: "2026-11" },
+    { batch: "2027-02", design: "2026-12" },
+    { batch: "2027-03", design: "2027-01" },
+    { batch: "2027-04", design: "2027-02" },
+  ]);
 });

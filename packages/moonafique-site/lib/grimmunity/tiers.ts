@@ -39,6 +39,9 @@ export const tierSchema = z
     // Catalog only until the prepaid billing flow passes verification.
     billing_options: z.array(billingOptionSchema).length(3).optional(),
     billing: billingOptionSchema.optional(),
+    // Reserved designs in delivery order, through the signup month.
+    keeper_sequence: z.array(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)).nonempty().optional(),
+    keeper_release: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
     rolling_signup_at: z.iso.datetime().optional(),
   })
   .strict()

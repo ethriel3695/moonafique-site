@@ -111,9 +111,11 @@ export async function publicOffer(clubId: ClubId = "grimm") {
     };
   }
 }
-const ordersSQL = `SELECT f.*,e.title,e.month,e.dispatch_start,e.dispatch_end,e.address_cutoff,i.financial_state,i.review_reason,i.amount_paid,i.currency,i.tier_snapshot,i.preferences,m.email,m.address,
+const ordersSQL = `SELECT f.*,
+  COALESCE(design.title,e.title) AS title,COALESCE(design.month,e.month) AS month,e.dispatch_start,e.dispatch_end,e.address_cutoff,i.financial_state,i.review_reason,i.amount_paid,i.currency,i.tier_snapshot,i.preferences,m.email,m.address,
   (SELECT to_jsonb(s) FROM grim.shipping_labels s WHERE s.fulfillment_id=f.id) AS shipping_label
-  FROM grim.fulfillments f JOIN grim.editions e ON e.id=f.edition_id JOIN grim.entitlements i ON i.invoice_id=f.invoice_id JOIN grim.memberships m ON m.id=f.membership_id`;
+  FROM grim.fulfillments f JOIN grim.editions e ON e.id=f.edition_id JOIN grim.entitlements i ON i.invoice_id=f.invoice_id JOIN grim.memberships m ON m.id=f.membership_id
+  LEFT JOIN grim.editions design ON design.program_id=e.program_id AND design.month=i.tier_snapshot->>'keeper_release'`;
 export async function accountView(owner: string): Promise<AccountView> {
   const db = database();
   const memberships = (

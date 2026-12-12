@@ -1,6 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { Moon } from "lucide-react";
+import type { KeeperRelease } from "@/lib/grimmunity/keeper-releases";
+import { editionMonth } from "@/lib/grimmunity/presentation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { money, type Address } from "@/lib/grimmunity/model";
@@ -101,6 +105,7 @@ export function ClubAction({
   );
 }
 export type JoinFormFixtureState = {
+  keeperMonth?: string;
   billingMonths?: BillingMonths;
   tierId?: TierId;
   quote?: {
@@ -150,6 +155,7 @@ export function JoinForm({
   fixtureState,
   managedBilling = false,
   draftScope,
+  keeperReleases = [],
 }: {
   children?: React.ReactNode;
   tiers: Tier[];
@@ -164,6 +170,7 @@ export function JoinForm({
   fixtureState?: JoinFormFixtureState;
   managedBilling?: boolean;
   draftScope?: string;
+  keeperReleases?: KeeperRelease[];
 }) {
   const availability = useMembershipAvailability(initialAvailability);
   const displayedTiers = tiers.map(publicTierCopy);
@@ -173,6 +180,10 @@ export function JoinForm({
       ? example.tierId
       : (tiers.find((t) => !availability[t.id]?.full)?.id ?? tiers[0].id),
   );
+  const [keeperMonth, setKeeperMonth] = useState(example?.keeperMonth ?? keeperReleases[0]?.month);
+  const current = selected === "grimm_keeper" ? keeperReleases[0] : undefined;
+  const releaseIndex = keeperReleases.findIndex(r => r.month === keeperMonth);
+  const missingRelease = !!current && releaseIndex < 0;
   const formRef = useRef<HTMLFormElement>(null);
   const [quote, setQuote] = useState<{
     id: string;
@@ -222,6 +233,8 @@ export function JoinForm({
           // eslint-disable-next-line react-hooks/set-state-in-effect
           setSelected(draft.tierId);
           setBillingMonths(managedBilling ? draft.billingMonths : 1);
+          if (draft.tierId === "grimm_keeper" && draft.keeperMonth)
+            setKeeperMonth(draft.keeperMonth);
           setFields(draft.fields);
           setRestored(true);
         }
@@ -239,7 +252,7 @@ export function JoinForm({
   function signInAndResume() {
     let saved = false;
     try {
-      saved = !!draftScope && saveSignupDraft(window.sessionStorage, { scope: draftScope, tierId: tier.id, billingMonths, fields });
+      saved = !!draftScope && saveSignupDraft(window.sessionStorage, { scope: draftScope, tierId: tier.id, keeperMonth: current ? keeperMonth : undefined, billingMonths, fields });
     } catch { /* Keep this form open if the browser cannot preserve it. */ }
     if (!saved) {
       setSignInElsewhere(true);
@@ -255,7 +268,7 @@ export function JoinForm({
       className="space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (pending || fixture || shippingPending || full) return;
+        if (pending || fixture || shippingPending || full || missingRelease) return;
         setPending(true);
         setError("");
         key.current ??= crypto.randomUUID();
@@ -266,6 +279,13 @@ export function JoinForm({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               requestKey: key.current,
+              ...(current ? {
+                keeperStart: {
+                  current: current.month,
+                  month: keeperMonth,
+                  next: keeperReleases[releaseIndex - 1]?.month,
+                },
+              } : {}),
               tierId: tier.id,
               ...(managedBilling ? { billingMonths } : {}),
               ...(dynamicShipping && quote
@@ -374,6 +394,55 @@ export function JoinForm({
           ))}
         </div>
       </fieldset>
+      {current && !full && (
+        <fieldset disabled={pending || quoting} className="min-w-0 rounded-3xl border bg-card p-5 sm:p-6">
+          <legend className="px-2 text-lg font-bold">Your first Grimmoire Grimm</legend>
+          {missingRelease && (
+            <p role="alert" className="mb-3 font-semibold text-red-800">
+              Your previous choice is no longer available. Choose a starting release below.
+            </p>
+          )}
+          {keeperReleases.length === 1 && !missingRelease ? (
+            <p>You’ll start with the current release, {editionMonth(current.month)}.</p>
+          ) : (
+            <>
+              <p className="mb-4 max-w-2xl text-sm leading-6">
+                Start with this month’s Grimm or pick an earlier one. We’ll send the available Grimms in order, one each month.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {keeperReleases.map(({ month, image }, index) => (
+                  <label key={month} className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3 ${keeperMonth === month ? "border-primary bg-primary/5" : "border-border"}`}>
+                    {image ? (
+                      <Image src={image} width={80} height={80} alt={`${editionMonth(month)} Grimmoire Grimm`} className="size-20 shrink-0 rounded-xl object-cover" />
+                    ) : (
+                      <span className="grid size-20 shrink-0 place-items-center rounded-xl bg-accent/30 text-primary">
+                        <Moon aria-hidden className="size-7" />
+                      </span>
+                    )}
+                    <span className="flex-1">
+                      <span className="block text-xs font-semibold text-primary">{index === 0 ? "Current release" : "Past release"}</span>
+                      <span className="font-bold">{editionMonth(month)}</span>
+                    </span>
+                    <input type="radio" name="keeperMonth" value={month} required
+                      aria-label={editionMonth(month)} checked={keeperMonth === month}
+                      onChange={() => {
+                        setKeeperMonth(month);
+                        setConsent(false);
+                        setError("");
+                        key.current = undefined;
+                      }}
+                      className="size-5 shrink-0 accent-primary"
+                    />
+                  </label>
+                ))}
+              </div>
+              <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                We keep each design a surprise for two months before sharing photos.
+              </p>
+            </>
+          )}
+        </fieldset>
+      )}
       {managedBilling && (
         <fieldset disabled={pending || quoting} className="rounded-3xl border bg-card p-6">
           <legend className="px-2 text-lg font-bold">
@@ -602,6 +671,12 @@ export function JoinForm({
               : "month"}
             {tier.shipping !== undefined && " + shipping"}
           </p>
+          {current && !full && !missingRelease && keeperMonth && (
+            <p aria-live="polite" className="text-sm font-semibold">
+              First Grimm · {editionMonth(keeperMonth)}
+              {releaseIndex > 0 && <span className="block font-normal">Next Grimm · {editionMonth(keeperReleases[releaseIndex - 1].month)}</span>}
+            </p>
+          )}
           <p className="text-sm">
             {quote
               ? `${money({ amount: quote.rate.amount, currency })} ${managedBilling ? "first month’s shipping" : "shipping per month"} · ${quote.rate.carrier} ${quote.rate.service}`
@@ -659,7 +734,7 @@ export function JoinForm({
           </label>
           <Button
             type="submit"
-            disabled={pending || fixture || shippingPending || full}
+            disabled={pending || fixture || shippingPending || full || missingRelease}
             className="h-auto min-h-10 w-full whitespace-normal py-3"
           >
             {full

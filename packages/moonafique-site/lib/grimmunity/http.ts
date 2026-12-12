@@ -73,6 +73,9 @@ const messages: Record<string, string> = {
     "That membership is not available. Reload the club page to see the current offer.",
   shipping_not_ready:
     "The monthly shipping fee is still being finalized. Enrollment is not available yet.",
+  keeper_release_unavailable: "That Grimm is no longer available as a starting release. Refresh the page to choose another.",
+  keeper_release_reserved: "This Grimm is reserved for a member’s upcoming delivery. Wait until all reserved copies ship before vaulting it.",
+  keeper_release_conflict: "You have an unfinished checkout for a different Grimm. Resume that checkout or wait for it to expire before changing your starting release.",
   checkout_tier_conflict:
     "You have an unfinished checkout for a different tier. Return to that tier to resume, or wait for its checkout to expire before choosing another.",
   sold_out: "This subscriber edition is full. No payment was taken.",
