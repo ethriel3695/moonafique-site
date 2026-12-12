@@ -415,6 +415,111 @@ it("rechecks financial state before buying a previously quoted label", async () 
   expect(buys).toBe(0);
 });
 
+it("retires the failed quote only after Shippo confirms the recorded transaction failed", async () => {
+  const { f } = await paid();
+  const quoted = await quoteOrder(c, gateway, "staff", f.id);
+  const input = {
+    id: f.id,
+    quoteId: quoted.quoteId,
+    rateId: rate.id,
+    maxAmount: rate.amount,
+  };
+  const failed = {
+    id: "failed_transaction",
+    status: "ERROR",
+    test: true,
+    label_url: null,
+    tracking_number: null,
+    tracking_url: null,
+    reference: `order:${f.id}`,
+    rate_id: rate.id,
+  };
+  const rejected = {
+    ...gateway,
+    buy: async () => {
+      buys++;
+      return failed;
+    },
+    transaction: async () => failed,
+  };
+  await buyOrderLabel(c, rejected, "staff", input);
+  await expect(
+    refreshOrderLabel(
+      c,
+      {
+        ...rejected,
+        transaction: async () => ({ ...failed, id: "different_transaction" }),
+      },
+      "staff",
+      f.id,
+    ),
+  ).rejects.toThrow("shipping_transaction_mismatch");
+  await refreshOrderLabel(
+    c,
+    {
+      ...rejected,
+      transaction: async () => ({ ...failed, status: "QUEUED" }),
+    },
+    "staff",
+    f.id,
+  );
+  await expect(quoteOrder(c, gateway, "staff", f.id)).rejects.toThrow(
+    "shipping_label_exists",
+  );
+
+  await refreshOrderLabel(c, rejected, "staff", f.id);
+  expect(
+    (
+      await pool.query(
+        "SELECT detail FROM grim.audit WHERE entity_id=$1 AND action='shipping_label_failed'",
+        [f.id],
+      )
+    ).rows[0].detail,
+  ).toMatchObject({ transaction: failed.id, quote: quoted.quoteId });
+  const fresh = await quoteOrder(c, gateway, "staff", f.id);
+  expect(fresh.quoteId).not.toBe(quoted.quoteId);
+  await expect(buyOrderLabel(c, gateway, "staff", input)).rejects.toThrow(
+    "shipping_label_exists",
+  );
+  expect(buys).toBe(1);
+  await buyOrderLabel(c, gateway, "staff", {
+    ...input,
+    quoteId: fresh.quoteId,
+  });
+  expect(buys).toBe(2);
+});
+
+it("keeps the review hold when an earlier response contained tracking", async () => {
+  const { f } = await paid();
+  const quoted = await quoteOrder(c, gateway, "staff", f.id);
+  const result = {
+    id: "transaction_fixture",
+    status: "ERROR",
+    test: true,
+    label_url: null,
+    tracking_number: "TRACK",
+    tracking_url: null,
+    reference: `order:${f.id}`,
+    rate_id: rate.id,
+  };
+  const partial = {
+    ...gateway,
+    buy: async () => result,
+    transaction: async () => ({ ...result, tracking_number: null }),
+  };
+  await buyOrderLabel(c, partial, "staff", {
+    id: f.id,
+    quoteId: quoted.quoteId,
+    rateId: rate.id,
+    maxAmount: rate.amount,
+  });
+  await refreshOrderLabel(c, partial, "staff", f.id);
+  await refreshOrderLabel(c, partial, "staff", f.id);
+  await expect(quoteOrder(c, gateway, "staff", f.id)).rejects.toThrow(
+    "shipping_label_exists",
+  );
+});
+
 it("limits simultaneous shipping quotes before contacting Shippo", async () => {
   let requests = 0;
   const counted = {

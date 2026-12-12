@@ -15,6 +15,7 @@ export const parcelSchema = z
 export type Parcel = z.infer<typeof parcelSchema>;
 // Server-only return address. Never import this module into a client component.
 export function shippingOrigin() {
+  const phone = process.env.SHIPPO_FROM_PHONE?.trim();
   return {
     name: "Moonafique",
     street1: "798 N 4000 E",
@@ -23,9 +24,7 @@ export function shippingOrigin() {
     zip: "83442",
     country: "US",
     email: "hello@moonafique.com",
-    ...(process.env.SHIPPO_FROM_PHONE
-      ? { phone: process.env.SHIPPO_FROM_PHONE }
-      : {}),
+    ...(phone ? { phone } : {}),
   };
 }
 export function shippingParcel(tier: Pick<Tier, "id">): Parcel {

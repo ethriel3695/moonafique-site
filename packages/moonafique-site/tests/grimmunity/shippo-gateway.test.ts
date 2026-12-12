@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Shippo } from "shippo";
 import { ShippoGateway, shippoConfigured } from "../../lib/shippo";
 import { shippingParcel } from "../../lib/grimmunity/shipping-profile";
@@ -12,7 +12,9 @@ const gateway = new ShippoGateway(
 beforeEach(() => {
   vi.resetAllMocks();
 });
+afterEach(() => vi.unstubAllEnvs());
 it("sends the approved origin, dimensions, units, and packed weight to Shippo without buying a label", async () => {
+  vi.stubEnv("SHIPPO_FROM_PHONE", "  +12025550123  ");
   shipments.create.mockResolvedValue({
     objectId: "shipment_fixture",
     status: "SUCCESS",
@@ -38,12 +40,14 @@ it("sends the approved origin, dimensions, units, and packed weight to Shippo wi
   const result = await gateway.quote(
     delivery,
     shippingParcel({ id: "grimm_keeper" }),
-    "membership:fixture",
+    "order:fixture",
+    "label",
   );
   expect(shipments.create).toHaveBeenCalledWith(
     expect.objectContaining({
       async: false,
       addressFrom: expect.objectContaining({
+        phone: "+12025550123",
         street1: "798 N 4000 E",
         city: "Rigby",
         state: "ID",
@@ -65,6 +69,20 @@ it("sends the approved origin, dimensions, units, and packed weight to Shippo wi
   expect(result.rates.map((r) => [r.id, r.amount])).toEqual([
     ["rate_test", 625],
   ]);
+  expect(transactions.create).not.toHaveBeenCalled();
+});
+it("requires a sender phone for order labels but still allows rate-only estimates", async () => {
+  vi.stubEnv("SHIPPO_FROM_PHONE", "  ");
+  const parcel = shippingParcel({ id: "grimm_keeper" });
+  await expect(
+    gateway.quote(delivery, parcel, "order:fixture", "label"),
+  ).rejects.toThrow("shipping_sender_phone_required");
+  expect(shipments.create).not.toHaveBeenCalled();
+  shipments.create.mockResolvedValue({ status: "ERROR" });
+  await expect(
+    gateway.quote(delivery, parcel, "membership:fixture"),
+  ).rejects.toThrow("shipping_quote_failed");
+  expect(shipments.create).toHaveBeenCalledOnce();
   expect(transactions.create).not.toHaveBeenCalled();
 });
 it("disables purchase retries and requests a 4 by 6 PDF label", async () => {

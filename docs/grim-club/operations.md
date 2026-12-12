@@ -32,7 +32,9 @@ Each membership creates one monthly shipment. A customer with both a Grimm and a
 4. Download and print the 4 × 6 label.
 5. Dispatch the parcel, then choose **Mark dispatched** to save its tracking and notify the member when member emails are enabled.
 
-If a purchase times out or needs review, check the order-tagged transaction in Shippo before doing anything else. Do not buy another label to test whether the first purchase worked. Use **Recover existing Shippo label** to attach the matching transaction ID; the website verifies its reference and rate. Ask the operator to resolve a failed purchase with no usable transaction.
+If a purchase needs review, choose **Check existing label**. If the site asks for a transaction ID, find the transaction tagged with this order in Shippo. Enter its ID under **Recover existing Shippo label**. The site verifies the order and rate. If the purchase still needs review, choose **Check existing label** again. Contact the operator if the outcome is unclear or you cannot find the transaction.
+
+If Shippo reports that `address_from.phone` is empty, set `SHIPPO_FROM_PHONE` to Moonafique’s business number in Vercel and redeploy. Choose **Check existing label** on the order. When Shippo confirms the purchase failed without issuing a label or tracking, **Get Shippo rates** becomes available again. Get a fresh rate and review the price before buying postage.
 
 Postage purchased elsewhere can be recorded through the manual tracking option when no Shippo purchase is pending or recorded. This does not create or refund postage.
 

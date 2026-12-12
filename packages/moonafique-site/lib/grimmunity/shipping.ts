@@ -196,6 +196,7 @@ export async function quoteOrder(
     order.address_snapshot!,
     parcel,
     `order:${id}`,
+    "label",
   );
   const quoteId = randomUUID();
   await transaction(c.pool, async (db) => {
@@ -240,11 +241,18 @@ function safeHttps(value: string | null) {
     return null;
   }
 }
+function hasLabelOrTracking(
+  label: Pick<LabelResult, "label_url" | "tracking_number" | "tracking_url">,
+) {
+  return Boolean(label.label_url || label.tracking_number || label.tracking_url);
+}
 async function saveLabel(
   c: Grimmunity,
   actor: string,
   id: string,
+  quoteId: string,
   result: LabelResult,
+  checkedTransactionId?: string,
 ) {
   await transaction(c.pool, async (db) => {
     await lockedProgram(db, c.mode);
@@ -257,22 +265,51 @@ async function saveLabel(
     );
     if (
       !saved ||
+      saved.quote_id !== quoteId ||
+      saved.state === "quoted" ||
+      (saved.transaction_id && result.id !== saved.transaction_id) ||
+      (checkedTransactionId && result.id !== checkedTransactionId) ||
       result.reference !== `order:${id}` ||
       result.rate_id !== saved.rate_id
     )
       throw new ClubError("shipping_transaction_mismatch");
+    if (saved.state === "purchased") return;
+    // A fresh transaction lookup can release a rejected purchase. Retire its
+    // quote too: Shippo binds the old rates to the original sender address.
+    if (
+      checkedTransactionId &&
+      saved.state === "review" &&
+      saved.transaction_id === result.id &&
+      result.status === "ERROR" &&
+      !hasLabelOrTracking(result) &&
+      !hasLabelOrTracking(saved)
+    ) {
+      await c.audit(db, actor, "shipping_label_failed", id, {
+        transaction: result.id,
+        quote: quoteId,
+        shipment: saved.shipment_id,
+        rate: saved.rate_id,
+        amount: saved.amount,
+      });
+      await db.query(
+        "DELETE FROM grim.shipping_labels WHERE fulfillment_id=$1",
+        [id],
+      );
+      return;
+    }
     const complete =
       result.status === "SUCCESS" &&
       safeHttps(result.label_url) &&
       result.tracking_number;
     await db.query(
-      `UPDATE grim.shipping_labels SET state=$2,transaction_id=$3,label_url=$4,tracking_number=$5,tracking_url=$6 WHERE fulfillment_id=$1`,
+      `UPDATE grim.shipping_labels SET state=$2,transaction_id=$3,label_url=COALESCE($4,label_url),
+       tracking_number=COALESCE($5,tracking_number),tracking_url=COALESCE($6,tracking_url) WHERE fulfillment_id=$1`,
       [
         id,
         complete ? "purchased" : "review",
         result.id,
         safeHttps(result.label_url),
-        result.tracking_number,
+        result.tracking_number || null,
         safeHttps(result.tracking_url),
       ],
     );
@@ -328,12 +365,13 @@ export async function buyOrderLabel(
       c,
       actor,
       input.id,
+      input.quoteId,
       await gateway.buy(input.rateId, `order:${input.id}`),
     );
   } catch {
     await c.pool.query(
-      "UPDATE grim.shipping_labels SET state='review' WHERE fulfillment_id=$1 AND state='purchasing'",
-      [input.id],
+      "UPDATE grim.shipping_labels SET state='review' WHERE fulfillment_id=$1 AND quote_id=$2 AND state='purchasing'",
+      [input.id, input.quoteId],
     );
     throw new ClubError("shipping_purchase_review", 503);
   }
@@ -354,5 +392,12 @@ export async function refreshOrderLabel(
   const providerId = label?.transaction_id ?? transactionId;
   if (!label || !providerId || label.state === "quoted")
     throw new ClubError("shipping_purchase_review");
-  await saveLabel(c, actor, id, await gateway.transaction(providerId));
+  await saveLabel(
+    c,
+    actor,
+    id,
+    label.quote_id,
+    await gateway.transaction(providerId),
+    providerId,
+  );
 }
