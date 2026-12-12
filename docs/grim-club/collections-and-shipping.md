@@ -40,7 +40,7 @@ A customer can hold one Grimm subscription and one ACEO subscription. Each has i
 
 ## Package profiles
 
-The server reads the business return address from `lib/grimmunity/shipping-profile.ts`; it ships from Rigby, Idaho, ZIP 83442. The contact email is `hello@moonafique.com`. Set the optional `SHIPPO_FROM_PHONE` if a selected carrier requires a business phone number. The full street address must remain out of client bundles and public offer copy.
+The server reads the business return address from `lib/grimmunity/shipping-profile.ts`. Moonafique ships from Rigby, Idaho, ZIP 83442. The contact email is `hello@moonafique.com`. Set `SHIPPO_FROM_PHONE` to the business phone number before getting rates for an order label. Keep the full street address and phone number on the server.
 
 | Profile | Dimensions, inches | Packed weight | Notes |
 | --- | --- | --- | --- |

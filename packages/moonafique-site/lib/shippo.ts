@@ -29,6 +29,7 @@ export interface ShippingGateway {
     address: Address,
     parcel: Parcel,
     reference: string,
+    purpose?: "label",
   ): Promise<{ shipment_id: string; rates: ShippingRate[] }>;
   buy(rateId: string, reference: string): Promise<LabelResult>;
   transaction(id: string): Promise<LabelResult>;
@@ -50,9 +51,17 @@ export class ShippoGateway implements ShippingGateway {
     private client: Shippo,
     private mode: Mode,
   ) {}
-  async quote(address: Address, parcel: Parcel, reference: string) {
+  async quote(
+    address: Address,
+    parcel: Parcel,
+    reference: string,
+    purpose?: "label",
+  ) {
+    const addressFrom = shippingOrigin();
+    if (purpose === "label" && !addressFrom.phone)
+      throw new ClubError("shipping_sender_phone_required", 503);
     const result = await this.client.shipments.create({
-      addressFrom: shippingOrigin(),
+      addressFrom,
       addressTo: shippoAddress(address),
       parcels: [
         {

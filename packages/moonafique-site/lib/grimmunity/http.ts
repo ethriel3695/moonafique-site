@@ -39,6 +39,8 @@ const messages: Record<string, string> = {
     "Shipping quotes are temporarily unavailable. Please try again shortly.",
   shipping_quote_failed:
     "We could not get a shipping rate for this address. Check the address or contact Moonafique.",
+  shipping_sender_phone_required:
+    "Set Moonafique’s SHIPPO_FROM_PHONE on the server, redeploy, and get fresh Shippo rates for this order.",
   shipping_quote_required: "Calculate shipping before continuing to payment.",
   shipping_quote_expired:
     "This shipping quote has expired. Calculate shipping again before continuing.",
