@@ -688,8 +688,8 @@ it.each([
   expect(billing.payCalls).toBe(0);
 });
 
-it("allows December postage but blocks another membership fee for a six-month Grimm Path", async () => {
-  const m = await join(6, "grimm_starter");
+it.each([6, 12] as const)("allows only December postage for a prepaid %i-month Grimm Path", async months => {
+  const m = await join(months, "grimm_starter");
   billing.markPaid("in_initial");
   await c.reconcileInvoice("in_initial");
   await renewal(m, true);
@@ -1279,6 +1279,35 @@ function calendarSignup() {
   now = new Date("2026-12-12T18:00:00Z");
 }
 const january = { firstMonth: "2027-01", extras: ["2026-11", "2026-12"] };
+
+it.each([6, 12] as const)("charges only shipping through the final month of a %i-month prepaid term", async months => {
+  calendarSignup();
+  const m = await join(months, "grimm_starter", { ...january, extras: [] });
+  const termPrice = m.tier_snapshot.billing!.amount;
+  now = new Date("2027-01-01T12:30:00Z");
+  await runManagedMember(c, shipping, m, true);
+  expect(billing.invoices.get("in_calendar_2027-01")!.amountPaid).toBe(termPrice + rate.amount);
+
+  // January is delivery one. The next term begins with delivery seven or thirteen.
+  for (let offset = 1; offset <= months; offset++) {
+    const chargeAt = new Date(Date.UTC(2027, offset, 1, 12));
+    now = new Date(chargeAt.getTime() - 10 * 86400000);
+    await runManagedMember(c, shipping, m, true);
+    const cycle = (await pool.query<BillingCycle>(
+      "SELECT * FROM grim.billing_cycles WHERE membership_id=$1 AND period_start=$2", [m.id, chargeAt],
+    )).rows[0];
+    const membership = offset === months ? termPrice : 0;
+    expect(cycle.membership_amount).toBe(membership);
+    expect(cycle.total).toBe(membership + rate.amount);
+    await delivered(cycle);
+    now = chargeAt;
+    await runManagedMember(c, shipping, m, true);
+    await runManagedMember(c, shipping, m, true);
+    expect(billing.invoices.get(cycle.invoice_id)!.amountPaid).toBe(membership + rate.amount);
+    expect(billing.payCalls).toBe(offset + 1);
+  }
+  expect((await pool.query("SELECT 1 FROM grim.prepaid_periods")).rowCount).toBe(2);
+});
 
 it("holds a calendar renewal if another invoice for the same release is already being collected", async () => {
   calendarSignup();
