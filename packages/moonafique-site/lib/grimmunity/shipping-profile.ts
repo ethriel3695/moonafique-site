@@ -27,7 +27,12 @@ export function shippingOrigin() {
     ...(phone ? { phone } : {}),
   };
 }
-export function shippingParcel(tier: Pick<Tier, "id">): Parcel {
+export function shippingParcel(tier: Pick<Tier, "id" | "keeper_extras">): Parcel {
+  const count = 1 + (tier.keeper_extras?.length ?? 0);
+  if (tier.id === "grimm_keeper" && count > 1) {
+    const side = Math.min(12, 6 + 2 * (count - 1));
+    return { length: side, width: side, height: side, weight: count >= 7 ? 64 : count * 8 };
+  }
   return { ...(tierClub(tier) === "grimm" ? grimmParcel : aceoParcel) };
 }
 export function shippoAddress(address: Address) {

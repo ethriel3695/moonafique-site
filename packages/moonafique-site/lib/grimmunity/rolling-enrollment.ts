@@ -1,3 +1,4 @@
+import { nextFirst } from "./calendar";
 import { randomUUID } from "node:crypto";
 import { one, type DB } from "./db";
 import type { Edition, Program } from "./model";
@@ -44,9 +45,14 @@ export async function monthlyEdition(db: DB, program: Program, date: Date, rolli
   return lookup();
 }
 
+export function calendarSignup(program: Program, rolling: boolean) {
+  return rolling && program.billing_policy === "notice_shipping_v1" &&
+    process.env.GRIM_FIRST_OF_MONTH === "approved";
+}
+
 export async function signupEdition(db: DB, program: Program, now: Date, rolling: boolean) {
   if (rolling) {
-    const edition = await monthlyEdition(db, program, now, true);
+    const edition = await monthlyEdition(db, program, calendarSignup(program, rolling) ? nextFirst(now) : now, true);
     return edition?.state !== "vaulted" ? edition : undefined;
   }
   return one<Edition>(db, `SELECT * FROM grim.editions WHERE program_id=$1 AND state='open'

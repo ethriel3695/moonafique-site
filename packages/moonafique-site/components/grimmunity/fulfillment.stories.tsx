@@ -68,3 +68,10 @@ export const Shipped: Story = {
   args: { orders: [storyOrder("grimm_keeper", "shipped")] },
 };
 export const NoPaidOrders: Story = { args: { orders: [] } };
+
+const combined = storyOrder("grimm_keeper");
+combined.tier_snapshot = { ...combined.tier_snapshot, keeper_extras: ["2026-09","2026-10"] };
+combined.amount_paid += 6000;
+export const WithExtraGrimms: Story = {
+  args: { orders: [combined] },
+};

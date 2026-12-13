@@ -1,6 +1,9 @@
 import { aceoPurchaseEmailCutoff, purchaseReceiptCutoff } from "./outbox";
 import { queueStaffSignup } from "./staff-signup-mail";
-import { acceptsPayment, enrollmentAllowed, monthlyEdition, reservationDurationMs, rollingEnrollment, signupEdition } from "./rolling-enrollment";
+import { advanceCalendar } from "./calendar-billing";
+import { firstOfMonth } from "./calendar";
+import { shippingParcel } from "./shipping-profile";
+import { acceptsPayment, calendarSignup, enrollmentAllowed, monthlyEdition, reservationDurationMs, rollingEnrollment, signupEdition } from "./rolling-enrollment";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { lockedProgram, one, transaction, type DB } from "./db";
@@ -129,7 +132,8 @@ export class Grimmunity {
     raw: unknown,
   ): Promise<Reservation> {
     const input = checkoutInput.parse(raw);
-    if (input.keeperStart && input.tierId !== "grimm_keeper")
+    const extras = (input.extras ?? []).sort();
+    if (extras.length && input.tierId !== "grimm_keeper")
       throw new ClubError("keeper_release_unavailable", 400);
     const club = tierClub({ id: input.tierId });
     const rolling = rollingEnrollment(club);
@@ -175,6 +179,12 @@ export class Grimmunity {
       const edition = await signupEdition(db, p, this.now(), rolling);
       if (!edition || (!rolling && edition.enrollment_close.getTime() - this.now().getTime() < 31 * 60000))
         throw new ClubError("enrollment_closed");
+      const calendar = calendarSignup(p, rolling);
+      if (input.firstMonth !== (calendar ? edition.month : undefined))
+        throw new ClubError("terms_changed");
+      if (extras.length && !calendar) throw new ClubError("keeper_release_unavailable");
+      if (calendar) tier = { ...tier, calendar_start: edition.month,
+        ...(extras.length ? { keeper_extras: extras } : {}) };
       if (input.termsVersion !== p.terms_version)
         throw new ClubError("terms_changed");
       if (!p.countries.includes(input.country))
@@ -216,13 +226,9 @@ export class Grimmunity {
           prior.tier_snapshot.billing?.months !== tier.billing?.months
         )
           throw new ClubError("checkout_tier_conflict");
-        const sequence = prior.tier_snapshot.keeper_sequence;
-        const choice = input.keeperStart;
-        if (sequence
-          ? choice?.month !== sequence[0] || choice.current !== sequence.at(-1) ||
-            (choice.next && choice.next !== sequence[1])
-          : choice && (choice.month !== choice.current ||
-            (prior.edition_id === edition.id && choice.current !== edition.month)))
+        if (prior.tier_snapshot.keeper_sequence ||
+            prior.tier_snapshot.calendar_start !== tier.calendar_start ||
+            (prior.tier_snapshot.keeper_extras ?? []).join() !== extras.join())
           throw new ClubError("keeper_release_conflict");
         if (
           ["creating", "open"].includes(prior.state) &&
@@ -235,7 +241,7 @@ export class Grimmunity {
             : "checkout_needs_review",
         );
       }
-      if (m.subscription_id || m.seat_held)
+      if (m.subscription_id || m.seat_held || m.status === "canceled")
         throw new ClubError("already_member");
       const allocation = edition.tier_allocations?.[tier.id];
       const capacity = allocation
@@ -251,16 +257,10 @@ export class Grimmunity {
         )) >= capacity
       )
         throw new ClubError("sold_out");
-      if (input.keeperStart) {
-        const { current, month } = input.keeperStart;
-        if (current !== edition.month) throw new ClubError("keeper_release_unavailable");
-        if (month !== current) {
-          const releases = await keeperReleases(db, edition, this.now());
-          const start = releases.findIndex((release) => release.month === month);
-          if (start < 1 || (input.keeperStart.next && releases[start - 1].month !== input.keeperStart.next))
-            throw new ClubError("keeper_release_unavailable");
-          tier = { ...tier, keeper_sequence: releases.slice(0, start + 1).reverse().map(r => r.month) };
-        }
+      if (extras.length) {
+        const past = (await keeperReleases(db, edition, this.now())).slice(1);
+        if (extras.some(month => !past.some(r => r.month === month)))
+          throw new ClubError("keeper_release_unavailable");
       }
       let quote: ShippingQuote | undefined;
       if (tier.shipping_mode === "shippo") {
@@ -282,6 +282,10 @@ export class Grimmunity {
           quote.rate.amount <= 0
         )
           throw new ClubError("shipping_quote_failed");
+        if (calendar && (quote.extra_months.join() !== extras.join() ||
+            Object.entries(shippingParcel(tier)).some(([key, value]) =>
+              quote!.parcel[key as keyof ShippingQuote["parcel"]] !== value)))
+          throw new ClubError("shipping_quote_required");
         if (!this.billing.shippingPrice && !tier.billing)
           throw new ClubError("shipping_not_ready", 503);
         tier = {
@@ -302,9 +306,11 @@ export class Grimmunity {
       const expiry = new Date(
         Math.min(
           this.now().getTime() + reservationDurationMs,
-          rolling ? Infinity : edition.enrollment_close.getTime(),
+          calendar ? edition.period_open.getTime() : rolling ? Infinity : edition.enrollment_close.getTime(),
         ),
       );
+      if (calendar && expiry.getTime() - this.now().getTime() < 31 * 60000)
+        throw new ClubError("terms_changed");
       const r = (await one<Reservation>(
         db,
         `INSERT INTO grim.reservations(id,program_id,membership_id,edition_id,request_key,state,expires_at,created_at,tier_snapshot,preferences,shipping_quote_id,shipping_address) VALUES($1,$2,$3,$4,$5,'creating',$6,$7,$8,$9,$10,$11) RETURNING *`,
@@ -402,6 +408,7 @@ export class Grimmunity {
     )
       throw new ClubError("checkout_identity_mismatch");
     if (s.state === "complete" && r.tier_snapshot.billing && s.setupIntent) {
+      if (r.tier_snapshot.calendar_start && r.state === "converted") return;
       if (
         m.subscription_id &&
         (await one(
@@ -422,6 +429,19 @@ export class Grimmunity {
           "Card setup completed after the reservation expired. No initial charge was requested; review before continuing.",
           m,
         );
+        return;
+      }
+      if (r.tier_snapshot.calendar_start) {
+        if (!this.billing.managed?.schedule || m.subscription_id || m.seat_held || !["creating", "open"].includes(r.state))
+          throw new ClubError("checkout_needs_review");
+        await this.billing.managed.schedule(p, m, r, s);
+        const at = firstOfMonth(r.tier_snapshot.calendar_start);
+        await db.query(
+          "INSERT INTO grim.calendar_plans(membership_id,first_charge,next_charge,next_membership,reservation_id) VALUES($1,$2,$2,$2,$3)",
+          [m.id, at, r.id]);
+        await db.query("UPDATE grim.memberships SET status='scheduled',seat_held=true,period_end=$2 WHERE id=$1", [m.id, at]);
+        await db.query("UPDATE grim.reservations SET session_id=$2,state='converted',session_url=NULL WHERE id=$1", [r.id, s.id]);
+        await this.audit(db, m.owner_id, "first_payment_scheduled", m.id, { at });
         return;
       }
       const result = await this.billing.managed!.start(p, m, r, s);
@@ -717,8 +737,14 @@ export class Grimmunity {
   }
   async applyInvoice(db: DB, p: Program, id: string, attention?: string) {
     const i = await this.billing.invoice(id, p);
-    if (!i.subscription) return;
-    const m = await this.syncSubscription(db, p, i.subscription);
+    const m = i.subscription
+      ? await this.syncSubscription(db, p, i.subscription)
+      : i.metadata?.grim_calendar
+        ? await one<Membership>(db,
+          `SELECT m.* FROM grim.billing_cycles b JOIN grim.memberships m ON m.id=b.membership_id
+           WHERE b.calendar AND b.invoice_id=$1 AND m.program_id=$2 AND m.id::text=$3`,
+          [i.id, this.mode, i.metadata.grim_calendar])
+        : undefined;
     if (!m) return; // Other subscriptions never acquire Grim entitlements.
     if (
       i.id !== id ||
@@ -805,8 +831,8 @@ export class Grimmunity {
       i.lines[0];
     // A checkout completed after midnight still owes the first edition it reserved.
     const signupAt = m.tier_snapshot.rolling_signup_at;
-    const rolling = !!signupAt;
-    const editionDate = managed?.initial && signupAt ? new Date(signupAt) : seconds(line?.start ?? null);
+    const rolling = !!(signupAt || m.tier_snapshot.calendar_start);
+    const editionDate = managed?.initial && signupAt && !m.tier_snapshot.calendar_start ? new Date(signupAt) : seconds(line?.start ?? null);
     const edition = editionDate ? await monthlyEdition(db, p, editionDate, rolling && !reason) : undefined;
     if (!edition) reason ??= "edition_not_configured";
     if (edition && (!i.paidAt || !acceptsPayment(edition, new Date(i.paidAt * 1000), rolling, managed?.initial ? signupAt : undefined)))
@@ -858,7 +884,8 @@ export class Grimmunity {
               amount: quotedPostage.amount,
             },
           }
-        : m.tier_snapshot;
+        : { ...m.tier_snapshot };
+    if (!managed?.initial) delete pricedTier.keeper_extras;
     const savedTier = design && pricedTier.keeper_sequence
       ? { ...pricedTier, keeper_release: design.month }
       : pricedTier;
@@ -886,6 +913,10 @@ export class Grimmunity {
         [id, managed.coverage],
       );
     if (allocated && edition) {
+      if (m.tier_snapshot.calendar_start) {
+        const cycle = await one<BillingCycle>(db, "SELECT * FROM grim.billing_cycles WHERE calendar AND invoice_id=$1", [id]);
+        if (cycle) await advanceCalendar(db, m, cycle);
+      }
       await db.query(
         `INSERT INTO grim.fulfillments(id,invoice_id,membership_id,edition_id,state,ship_by) VALUES($1,$2,$3,$4,$5,$6)`,
         [
@@ -916,11 +947,12 @@ export class Grimmunity {
     if ((allocated || verifiedAceoSignup) && (!aceoStart || (paidAt && paidAt >= aceoStart))) {
       const months = savedTier.billing?.months ?? 1;
       const term = months === 1 ? "monthly" : `${months} months prepaid`;
-      const designTitle = savedTier.keeper_release ? editionMonth(savedTier.keeper_release) : edition?.title;
+      const designTitle = (savedTier.keeper_release ? editionMonth(savedTier.keeper_release) : edition?.title) +
+        (savedTier.keeper_extras?.length ? " + one-time Grimms: " + savedTier.keeper_extras.map(editionMonth).join(", ") : "");
       const editionDetail = allocated && edition ? `Edition: ${designTitle}` : "Your first delivery is under review.";
       const name = aceoPurchase ? publicTierCopy(savedTier).name : savedTier.name;
-      if (i.subscription && (i.reason === "subscription_create" || managed?.initial)) {
-        await queueStaffSignup(db, this.mode, "subscription", i.subscription,
+      if (i.reason === "subscription_create" || managed?.initial) {
+        await queueStaffSignup(db, this.mode, "subscription", i.subscription ?? m.id,
           `New paid membership: ${name} (${term})`,
           `${m.email} paid the first invoice for ${name}. Billing term: ${term}. ${allocated && edition ? `First edition: ${designTitle}.` : "The first delivery needs staff review."}`,
         );
@@ -1112,18 +1144,21 @@ export class Grimmunity {
       : undefined;
     const paid = !!fulfillment && fulfillment.allocated && fulfillment.financial_state === "paid" &&
       !fulfillment.review_reason && fulfillment.state !== "hold";
-    const review = (!!fulfillment && !paid) || cycle?.state === "hold";
+    const review = (!!fulfillment && !paid) || cycle?.state === "hold" ||
+      (!!row.tier_snapshot.calendar_start && s.state === "complete" && !paid &&
+       !(await one(this.pool, "SELECT 1 FROM grim.calendar_plans WHERE reservation_id=$1 AND stop_at IS NULL", [row.id])));
     return {
+      scheduled: !review && s.state === "complete" ? row.tier_snapshot.calendar_start : undefined,
       complete: s.state === "complete",
       paid,
       review,
       invoiceUrl:
-        !paid && !review && cycle?.state === "initial" && this.now() < row.expires_at
+        !paid && !review && !cycle?.calendar && cycle?.state === "initial" && this.now() < row.expires_at
           ? cycle.invoice_url
           : null,
       managed: !!row.tier_snapshot.billing,
       paymentDeadline:
-        cycle?.state === "initial" ? row.expires_at.toISOString() : null,
+        !cycle?.calendar && cycle?.state === "initial" ? row.expires_at.toISOString() : null,
     };
   }
   async lockOrder(actor: string, id: string) {
@@ -1284,6 +1319,7 @@ export class Grimmunity {
           "Preferred colors",
           "Colors to avoid",
           "Grimmoire release",
+          "One-time Grimms",
         ],
       ];
       for (const f of orders) {
@@ -1303,6 +1339,7 @@ export class Grimmunity {
           f.preferences?.preferred_colors.join("; ") ?? "",
           f.preferences?.avoided_colors.join("; ") ?? "",
           f.tier_snapshot.keeper_release ?? (f.tier_snapshot.id === "grimm_keeper" ? f.month : ""),
+          f.tier_snapshot.keeper_extras?.join("; ") ?? "",
         ]);
       }
       return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");

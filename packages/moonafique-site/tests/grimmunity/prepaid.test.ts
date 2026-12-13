@@ -84,6 +84,26 @@ class ManagedFake extends FakeBilling {
   cancelEnds: Date[] = [];
   paymentUncertain = false;
   managed: ManagedBilling = {
+    schedule: async () => {},
+    calendarInvoice: async (p, m, month, lines) => {
+      const id = "in_calendar_" + month;
+      const total = lines.reduce((sum, line) => sum + line.amount, 0);
+      const i: Invoice = {
+        id, customer: m.customer_id!, subscription: null, livemode: false,
+        status: "open", reason: "manual", currency: p.currency, autoAdvance: false,
+        collectionMethod: "send_invoice", amountPaid: 0, amountDue: total, total,
+        taxExclusive: 0, totalExcludingTax: total, paidAt: null, adjusted: false,
+        paymentVerified: false, financialState: "paid",
+        metadata: { grim_calendar: m.id, grim_program: p.id, grim_month: month },
+        lines: lines.map(line => ({
+          invoice: id, subscription: null, price: "price_" + line.key, product: line.product,
+          amount: line.amount, currency: p.currency, quantity: 1, recurring: false, proration: false,
+          start: line.start, end: line.end, metadata: { grim_line: line.key },
+        })),
+      };
+      this.invoices.set(id, i);
+      return structuredClone(i);
+    },
     replace: async (_p, m, intent) => {
       const original = this.invoices.get(intent.original_invoice_id)!;
       if (this.replacementRace) this.markPaid(original.id);
@@ -494,9 +514,10 @@ it("missing prepaid coverage prevents a shipping-only payment from granting a de
   expect(billing.payCalls).toBe(0);
 });
 async function join(months: BillingMonths = 12, tierId: Tier["id"] = "grimm_keeper",
-  keeperStart?: { month: string; current: string }) {
+  calendar?: { firstMonth: string; extras: string[] }) {
   const quote = await quoteMembership(c, shipping, "collector", {
     tierId,
+    extras: calendar?.extras,
     address: delivery,
   });
   await c.checkout(
@@ -504,7 +525,8 @@ async function join(months: BillingMonths = 12, tierId: Tier["id"] = "grimm_keep
     {
       requestKey: randomUUID(),
       tierId,
-      keeperStart,
+      ...calendar,
+      ...(tierId === "grimm_starter" && { preferences: { preferred_colors: ["Purple","Blue","Red","Teal","Pink","Yellow"], avoided_colors: [] } }),
       billingMonths: months,
       termsVersion: "sandbox-review-v1",
       country: "US",
@@ -1128,7 +1150,11 @@ it("ships past Grimmoire releases in order without moving billing, shipping, or 
   await pool.query("UPDATE grim.program SET fulfillment_lead_days=7");
   now = new Date("2027-01-02T18:00:00Z");
   billing.firstPeriodStart = now.getTime() / 1000;
-  const m = await join(6, "grimm_keeper", { current: "2027-01", month: "2026-11" });
+  // A customer who enrolled before the switch keeps the original sequence.
+  const m = await join(6, "grimm_keeper");
+  m.tier_snapshot.keeper_sequence = ["2026-11","2026-12","2027-01"];
+  await pool.query("UPDATE grim.memberships SET tier_snapshot=$1", [m.tier_snapshot]);
+  await pool.query("UPDATE grim.reservations SET tier_snapshot=$1", [m.tier_snapshot]);
   expect(m.tier_snapshot.keeper_sequence).toEqual(["2026-11", "2026-12", "2027-01"]);
   billing.markPaid("in_initial");
   await c.reconcileInvoice("in_initial");
@@ -1180,4 +1206,155 @@ it("recognizes a released rolling Grimm on a draft schedule and hides unused dra
   expect(await keeperReleases(pool, current, now)).toEqual([{ month: "2027-01" }, { month: "2026-11" }]);
   await pool.query("UPDATE grim.editions SET state='vaulted' WHERE month='2026-11'");
   expect(await keeperReleases(pool, current, now)).toEqual([{ month: "2027-01" }]);
+});
+
+function calendarSignup() {
+  vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "open");
+  vi.stubEnv("ACEO_ROLLING_MEMBERSHIPS", "open");
+  vi.stubEnv("GRIM_FIRST_OF_MONTH", "approved");
+  now = new Date("2026-12-12T18:00:00Z");
+}
+const january = { firstMonth: "2027-01", extras: ["2026-11", "2026-12"] };
+
+it.each(["grimm_keeper", "grimm_starter", "aceo_prints", "aceo_originals"] as const)(
+  "charges %s on the first, preserves prepaid coverage and only includes extras once", async tierId => {
+    calendarSignup();
+    await pool.query("UPDATE grim.program SET fulfillment_lead_days=7");
+    const premium = tierId === "grimm_keeper";
+    const m = await join(6, tierId, { ...january, extras: premium ? january.extras : [] });
+    expect(m.status).toBe("scheduled");
+    expect(m.seat_held).toBe(true);
+    expect(billing.invoices.size).toBe(0);
+    now = new Date("2027-01-01T06:59:00Z");
+    await runManagedMember(c, shipping, m, true);
+    expect(billing.payCalls).toBe(0);
+    now = new Date("2027-01-01T12:30:00Z");
+    await runManagedMember(c, shipping, m, false);
+    await runManagedMember(c, shipping, m, false);
+    expect(billing.payCalls).toBe(1);
+    const invoice = billing.invoices.get("in_calendar_2027-01")!;
+    expect(invoice.amountPaid).toBe(m.tier_snapshot.billing!.amount + 625 + (premium ? 6000 : 0));
+    expect((await pool.query("SELECT * FROM grim.fulfillments")).rowCount).toBe(1);
+    if (premium) {
+      const first = (await pool.query("SELECT * FROM grim.fulfillments")).rows[0];
+      await c.lockOrder("staff", first.id);
+      expect(await c.packingCSV("staff", first.edition_id)).toContain("2026-11; 2026-12");
+    }
+    now = new Date("2027-01-21T12:30:00Z");
+    await runManagedMember(c, shipping, m, false);
+    const cycle = (await pool.query<BillingCycle>("SELECT * FROM grim.billing_cycles WHERE NOT initial")).rows[0];
+    expect(cycle.state).toBe("noticed");
+    expect(cycle.charge_at).toEqual(new Date("2027-02-01T12:00:00Z"));
+    expect(cycle.total).toBe(625);
+    expect(cycle.extra_months).toEqual([]);
+    await delivered(cycle);
+    now = new Date("2027-02-01T12:30:00Z");
+    await runManagedMember(c, shipping, m, true);
+    expect(billing.payCalls).toBe(2);
+    const deliveries = (await pool.query("SELECT tier_snapshot FROM grim.entitlements WHERE allocated ORDER BY period_start")).rows;
+    expect(deliveries).toHaveLength(2);
+    expect(deliveries[1].tier_snapshot.keeper_extras).toBeUndefined();
+  },
+);
+
+it("does not collect a canceled signup", async () => {
+  calendarSignup();
+  const m = await join(1, "grimm_keeper", january);
+  await cancelManaged(c, m.owner_id, m.id);
+  now = new Date("2027-01-01T12:00:00Z");
+  await runManagedMember(c, shipping, m, true);
+  expect(billing.payCalls).toBe(0);
+  expect((await pool.query("SELECT state FROM grim.reservations")).rows[0].state).toBe("released");
+});
+
+it.each(["late","missing","changed"] as const)("holds calendar payment if notice is %s", async kind => {
+  calendarSignup();
+  const m = await join(1, "grimm_keeper", january);
+  now = new Date("2027-01-01T12:00:00Z");
+  await runManagedMember(c, shipping, m, true);
+  now = new Date("2027-01-21T12:00:00Z");
+  await runManagedMember(c, shipping, m, true);
+  const cycle = (await pool.query<BillingCycle>("SELECT * FROM grim.billing_cycles WHERE NOT initial")).rows[0];
+  if (kind !== "missing") await delivered(cycle, kind === "late" ? new Date("2027-01-31T12:00:00Z") : now);
+  if (kind === "changed") billing.invoices.get(cycle.invoice_id)!.total++;
+  now = new Date("2027-02-01T12:00:00Z");
+  await runManagedMember(c, shipping, m, true);
+  expect(billing.payCalls).toBe(1);
+  expect((await pool.query("SELECT state FROM grim.billing_cycles WHERE NOT initial")).rows[0].state).toBe("hold");
+});
+
+it("ties combined postage to the exact releases and serializes the last copy", async () => {
+  calendarSignup();
+  await pool.query(`UPDATE grim.editions SET tier_allocations=jsonb_set(tier_allocations,'{grimm_keeper,capacity}','1') WHERE month='2026-11'`);
+  const requests = await Promise.all(["a","b"].map(async id => {
+    const tierId = "grimm_keeper";
+    const extras = ["2026-11"];
+    const quote = await quoteMembership(c, shipping, id, { tierId, address: delivery, extras });
+    const body = { tierId, extras, firstMonth:"2027-01", requestKey: randomUUID(), shippingQuoteId: quote.id,
+      termsVersion:"sandbox-review-v1", country:"US", consent:true };
+    const owner = { id, email: id + "@example.invalid" };
+    await expect(c.reserve(owner, { ...body, extras:["2026-12"] })).rejects.toThrow("shipping_quote_required");
+    await expect(c.reserve(owner, { ...body, extras:["2027-01"] })).rejects.toThrow("keeper_release_unavailable");
+    await expect(c.reserve(owner, { ...body, extras:["2026-11","2026-11"] })).rejects.toThrow();
+    await expect(c.reserve(owner, { ...body, firstMonth:"2026-12" })).rejects.toThrow("terms_changed");
+    return { owner, body };
+  }));
+  expect((await pool.query("SELECT parcel FROM grim.shipping_quotes LIMIT 1")).rows[0].parcel)
+    .toEqual({ length:8, width:8, height:8, weight:16 });
+  const attempts = await Promise.allSettled(requests.map(({owner,body}) => c.reserve(owner,body)));
+  expect(attempts.filter(a => a.status === "fulfilled")).toHaveLength(1);
+  expect(attempts.find(a => a.status === "rejected")?.reason.code).toBe("keeper_release_unavailable");
+});
+
+it("requires notification and explicit approval before transitioning a paid existing member", async () => {
+  const { transitionMember } = await import("../../lib/grimmunity/calendar-transition");
+  const m = await firstPaid(6);
+  await pool.query("UPDATE grim.memberships SET created_at=$1", [now]);
+  now = new Date("2026-11-15T12:00:00Z");
+  const notified = new Date("2026-11-14T12:00:00Z");
+  const preview = await transitionMember(c, m.id, notified);
+  expect(preview.applied).toBe(false);
+  expect(preview.firstDeliveryCharge).toEqual(new Date("2026-12-01T12:00:00Z"));
+  expect(preview.nextMembershipCharge).toEqual(new Date("2027-05-01T12:00:00Z"));
+  await expect(transitionMember(c, m.id, notified, true)).rejects.toThrow("calendar_transition_not_approved");
+  expect((await pool.query("SELECT * FROM grim.calendar_plans")).rowCount).toBe(0);
+  vi.stubEnv("GRIM_FIRST_OF_MONTH", "approved");
+  vi.stubEnv("GRIM_CALENDAR_TRANSITION", "approved");
+  await expect(transitionMember(c, m.id, new Date("2026-11-18T12:00:00Z"), true)).rejects.toThrow("calendar_notice_window_missed");
+  await transitionMember(c, m.id, notified, true);
+  const changed = (await pool.query<Membership>("SELECT * FROM grim.memberships")).rows[0];
+  expect(billing.payCalls).toBe(0);
+  now = new Date("2026-11-20T12:30:00Z");
+  await runManagedMember(c, shipping, changed, true);
+  const cycle = (await pool.query<BillingCycle>("SELECT * FROM grim.billing_cycles WHERE calendar")).rows[0];
+  expect(cycle.total).toBe(625);
+  await delivered(cycle);
+  now = new Date("2026-12-01T12:30:00Z");
+  await runManagedMember(c, shipping, changed, true);
+  expect(billing.payCalls).toBe(1);
+  expect((await pool.query("SELECT * FROM grim.fulfillments")).rowCount).toBe(2);
+});
+
+it("never catches up a missed first automatically", async () => {
+  calendarSignup();
+  const m = await join(1, "grimm_keeper", january);
+  now = new Date("2027-01-02T12:00:00Z");
+  await runManagedMember(c, shipping, m, true);
+  expect(billing.payCalls).toBe(0);
+  expect((await pool.query("SELECT reason FROM grim.exceptions")).rows[0].reason).toBe("calendar_payment_date_missed");
+});
+
+it("rejects an extra line added after signup and prevents an automatic charge", async () => {
+  calendarSignup();
+  const m = await join(1, "grimm_keeper", january);
+  const create = billing.managed.calendarInvoice!;
+  billing.managed.calendarInvoice = async (...args) => {
+    const invoice = await create(...args);
+    invoice.lines.push(invoice.lines[1]);
+    return invoice;
+  };
+  now = new Date("2027-01-01T12:00:00Z");
+  await runManagedMember(c, shipping, m, true);
+  expect(billing.payCalls).toBe(0);
+  expect((await pool.query("SELECT reason FROM grim.exceptions")).rows[0].reason).toBe("unexpected_invoice_lines");
 });

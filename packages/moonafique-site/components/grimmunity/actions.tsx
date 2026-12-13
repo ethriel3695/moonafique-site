@@ -7,7 +7,8 @@ import type { KeeperRelease } from "@/lib/grimmunity/keeper-releases";
 import { editionMonth } from "@/lib/grimmunity/presentation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { money, type Address } from "@/lib/grimmunity/model";
+import { extraPrice, firstOfMonth } from "@/lib/grimmunity/calendar";
+import { dateLabel, money, type Address } from "@/lib/grimmunity/model";
 import { membershipPage } from "@/lib/grimmunity/collections";
 import { membershipSignInUrl } from "@/lib/sign-in-return";
 import { blankSignupFields, saveSignupDraft, takeSignupDraft, type SignupFields } from "@/lib/grimmunity/signup-draft";
@@ -105,7 +106,7 @@ export function ClubAction({
   );
 }
 export type JoinFormFixtureState = {
-  keeperMonth?: string;
+  extras?: string[];
   billingMonths?: BillingMonths;
   tierId?: TierId;
   quote?: {
@@ -156,6 +157,7 @@ export function JoinForm({
   managedBilling = false,
   draftScope,
   keeperReleases = [],
+  firstMonth,
 }: {
   children?: React.ReactNode;
   tiers: Tier[];
@@ -171,6 +173,7 @@ export function JoinForm({
   managedBilling?: boolean;
   draftScope?: string;
   keeperReleases?: KeeperRelease[];
+  firstMonth?: string;
 }) {
   const availability = useMembershipAvailability(initialAvailability);
   const displayedTiers = tiers.map(publicTierCopy);
@@ -180,10 +183,13 @@ export function JoinForm({
       ? example.tierId
       : (tiers.find((t) => !availability[t.id]?.full)?.id ?? tiers[0].id),
   );
-  const [keeperMonth, setKeeperMonth] = useState(example?.keeperMonth ?? keeperReleases[0]?.month);
-  const current = selected === "grimm_keeper" ? keeperReleases[0] : undefined;
-  const releaseIndex = keeperReleases.findIndex(r => r.month === keeperMonth);
-  const missingRelease = !!current && releaseIndex < 0;
+  const [chosen, setChosen] = useState<string[]>(example?.extras ?? []);
+  const premium = !!firstMonth && selected === "grimm_keeper";
+  const extras = premium ? chosen : [];
+  const past = keeperReleases.slice(1);
+  const missingRelease = extras.some(month => !past.some(r => r.month === month));
+  const extraTotal = extras.length * extraPrice;
+  const firstDate = firstMonth && dateLabel(firstOfMonth(firstMonth));
   const formRef = useRef<HTMLFormElement>(null);
   const [quote, setQuote] = useState<{
     id: string;
@@ -203,7 +209,7 @@ export function JoinForm({
   const total = dynamicShipping
     ? quote
       ? managedBilling
-        ? billing.amount + quote.rate.amount
+        ? billing.amount + extraTotal + quote.rate.amount
         : quote.monthlyTotal
       : null
     : monthlyAmount(tier);
@@ -233,8 +239,7 @@ export function JoinForm({
           // eslint-disable-next-line react-hooks/set-state-in-effect
           setSelected(draft.tierId);
           setBillingMonths(managedBilling ? draft.billingMonths : 1);
-          if (draft.tierId === "grimm_keeper" && draft.keeperMonth)
-            setKeeperMonth(draft.keeperMonth);
+          if (draft.tierId === "grimm_keeper" && draft.extras) setChosen(draft.extras);
           setFields(draft.fields);
           setRestored(true);
         }
@@ -252,7 +257,7 @@ export function JoinForm({
   function signInAndResume() {
     let saved = false;
     try {
-      saved = !!draftScope && saveSignupDraft(window.sessionStorage, { scope: draftScope, tierId: tier.id, keeperMonth: current ? keeperMonth : undefined, billingMonths, fields });
+      saved = !!draftScope && saveSignupDraft(window.sessionStorage, { scope: draftScope, tierId: tier.id, extras, billingMonths, fields });
     } catch { /* Keep this form open if the browser cannot preserve it. */ }
     if (!saved) {
       setSignInElsewhere(true);
@@ -279,13 +284,7 @@ export function JoinForm({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               requestKey: key.current,
-              ...(current ? {
-                keeperStart: {
-                  current: current.month,
-                  month: keeperMonth,
-                  next: keeperReleases[releaseIndex - 1]?.month,
-                },
-              } : {}),
+              ...(firstMonth ? { firstMonth, extras } : {}),
               tierId: tier.id,
               ...(managedBilling ? { billingMonths } : {}),
               ...(dynamicShipping && quote
@@ -394,24 +393,30 @@ export function JoinForm({
           ))}
         </div>
       </fieldset>
-      {current && !full && (
-        <fieldset disabled={pending || quoting} className="min-w-0 rounded-3xl border bg-card p-5 sm:p-6">
-          <legend className="px-2 text-lg font-bold">Your first Grimmoire Grimm</legend>
-          {missingRelease && (
-            <p role="alert" className="mb-3 font-semibold text-red-800">
-              Your previous choice is no longer available. Choose a starting release below.
-            </p>
-          )}
-          {keeperReleases.length === 1 && !missingRelease ? (
-            <p>You’ll start with the current release, {editionMonth(current.month)}.</p>
-          ) : (
-            <>
-              <p className="mb-4 max-w-2xl text-sm leading-6">
-                Start with this month’s Grimm or pick an earlier one. We’ll send the available Grimms in order, one each month.
+      {firstMonth && !full && (
+        <div className="rounded-3xl border bg-card p-5 sm:p-6">
+          <p className="text-lg font-bold">Your first delivery · {editionMonth(firstMonth)}</p>
+          <p className="mt-1 text-sm leading-6">Save your card today. Your first payment is on {firstDate}. We’ll send that month’s release after payment.</p>
+          {premium && (past.length > 0 || missingRelease) && (
+            <fieldset disabled={pending || quoting} className="mt-5 min-w-0 border-t pt-3">
+              <legend className="pr-3 font-bold">Add past Grimms · optional</legend>
+              <p className="mb-4 text-sm leading-6">
+                Each extra Grimm is $30 once. We’ll pack your picks with your first Grimm and calculate one shipping price for the box.
               </p>
+              {missingRelease && (
+                <p role="alert" className="mb-3 font-semibold text-red-800">
+                  A saved Grimm is no longer available.{" "}
+                  <button type="button" className="underline" onClick={() => {
+                    setChosen(extras.filter(month => past.some(r => r.month === month)));
+                    setQuote(null);
+                    setConsent(false);
+                    key.current = undefined;
+                  }}>Remove unavailable picks</button>
+                </p>
+              )}
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {keeperReleases.map(({ month, image }, index) => (
-                  <label key={month} className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3 ${keeperMonth === month ? "border-primary bg-primary/5" : "border-border"}`}>
+                {past.map(({ month, image }) => (
+                  <label key={month} className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3 ${extras.includes(month) ? "border-primary bg-primary/5" : "border-border"}`}>
                     {image ? (
                       <Image src={image} width={80} height={80} alt={`${editionMonth(month)} Grimmoire Grimm`} className="size-20 shrink-0 rounded-xl object-cover" />
                     ) : (
@@ -420,13 +425,14 @@ export function JoinForm({
                       </span>
                     )}
                     <span className="flex-1">
-                      <span className="block text-xs font-semibold text-primary">{index === 0 ? "Current release" : "Past release"}</span>
-                      <span className="font-bold">{editionMonth(month)}</span>
+                      <span className="block font-bold">{editionMonth(month)}</span>
+                      <span className="text-sm font-semibold text-primary">+$30 once</span>
                     </span>
-                    <input type="radio" name="keeperMonth" value={month} required
-                      aria-label={editionMonth(month)} checked={keeperMonth === month}
-                      onChange={() => {
-                        setKeeperMonth(month);
+                    <input type="checkbox" aria-label={`Add ${editionMonth(month)} Grimm for $30`}
+                      checked={extras.includes(month)}
+                      onChange={event => {
+                        setChosen(event.target.checked ? [...extras, month] : extras.filter(value => value !== month));
+                        setQuote(null);
                         setConsent(false);
                         setError("");
                         key.current = undefined;
@@ -439,9 +445,12 @@ export function JoinForm({
               <p className="mt-3 text-xs leading-5 text-muted-foreground">
                 We keep each design a surprise for two months before sharing photos.
               </p>
-            </>
+              <p role="status" className="mt-3 font-bold">
+                One-time extras · {money({ amount: extraTotal, currency })}
+              </p>
+            </fieldset>
           )}
-        </fieldset>
+        </div>
       )}
       {managedBilling && (
         <fieldset disabled={pending || quoting} className="rounded-3xl border bg-card p-6">
@@ -559,7 +568,7 @@ export function JoinForm({
           <p className="mb-4 text-sm leading-6">
             Shipping is quoted through Shippo for your address. The shipping{" "}
             {managedBilling
-              ? "price is recalculated each month. We’ll email your itemized total at least seven days before automatic payment. Address changes hold payment for a fresh review."
+              ? "price is recalculated each month. We’ll email your itemized total at least seven days before each renewal payment. Address changes hold payment for a fresh review."
               : "amount you accept renews monthly with this subscription. Address changes may need a new shipping review."}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -593,7 +602,7 @@ export function JoinForm({
           <Button
             type="button"
             variant="outline"
-            disabled={pending || quoting || fixture || full}
+            disabled={pending || quoting || fixture || full || missingRelease}
             onClick={async () => {
               if (!formRef.current) return;
               setQuoting(true);
@@ -608,6 +617,7 @@ export function JoinForm({
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
                     tierId: tier.id,
+                    ...(premium ? { extras } : {}),
                     address: Object.fromEntries(
                       ["name", "line1", "line2", "city", "state", "postal_code"]
                         .map((name) => [
@@ -671,11 +681,12 @@ export function JoinForm({
               : "month"}
             {tier.shipping !== undefined && " + shipping"}
           </p>
-          {current && !full && !missingRelease && keeperMonth && (
-            <p aria-live="polite" className="text-sm font-semibold">
-              First Grimm · {editionMonth(keeperMonth)}
-              {releaseIndex > 0 && <span className="block font-normal">Next Grimm · {editionMonth(keeperReleases[releaseIndex - 1].month)}</span>}
-            </p>
+          {firstMonth && !full && (
+            <div aria-live="polite" className="text-sm">
+              <p className="font-semibold">First payment · {firstDate}</p>
+              {extras.length > 0 && <p>One-time Grimms · {extras.map(editionMonth).join(", ")} · {money({ amount: extraTotal, currency })}</p>}
+              <p className="mt-1">Due today · $0.00</p>
+            </div>
           )}
           <p className="text-sm">
             {quote
@@ -727,6 +738,8 @@ export function JoinForm({
                 ? dynamicShipping
                   ? "Calculate shipping to review your total before agreeing to the membership."
                   : "The full monthly total will be available once the shipping fee is set. Checkout is closed."
+                : firstMonth
+                  ? `I authorize a first payment of ${money({ amount: total, currency })}${taxAdded ? " plus applicable sales tax" : ""} on ${firstDate}, including shipping${extras.length ? " and one-time extras" : ""}. ${tier.name} renews at ${money({ amount: billing.amount, currency })} every ${billingMonths === 1 ? "month" : billingMonths + " months"} on the 1st until I cancel. Shipping is charged on the 1st each month, including prepaid months. We’ll email your total at least seven days before each renewal payment.`
                 : managedBilling
                   ? `I agree to ${money({ amount: billing.amount, currency })} for ${billingMonths} month${billingMonths === 1 ? "" : "s"} of ${tier.name}, renewing at that interval until I cancel renewal. Shipping is charged separately each month at the quoted carrier price, plus applicable tax. Future automatic payments follow an itemized email delivered at least seven days beforehand. I will save my card, then review and pay the first invoice to confirm my membership.`
                   : `I agree to ${money({ amount: total, currency })}${taxAdded ? " plus applicable sales tax" : ""} per month for ${tier.name}${tier.shipping ? ", including the separately listed shipping fee" : ""}, starting today and renewing monthly until I cancel future renewals.`}
@@ -750,7 +763,7 @@ export function JoinForm({
                   : pending
                     ? "Opening secure checkout…"
                     : managedBilling
-                      ? "Save card and review first invoice"
+                      ? firstMonth ? "Save card for " + firstDate : "Save card and review first invoice"
                       : sandbox
                         ? "Join in Stripe sandbox"
                         : `Join ${tier.name}`}

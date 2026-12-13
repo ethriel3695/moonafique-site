@@ -305,7 +305,9 @@ export class StripeGateway implements BillingGateway {
           custom_text: {
             submit: {
               message:
-                "Save your card, then review and pay your itemized first invoice. Future shipping is quoted monthly, with an itemized email at least seven days before automatic payment. Membership renews at your selected interval until you cancel renewal.",
+                tier.calendar_start
+                  ? `Save your card today. Your first payment is on ${tier.calendar_start}-01, including any one-time Grimms, shipping and applicable tax. Future payments are on the 1st. Cancel renewal in your account.`
+                  : "Save your card, then review and pay your itemized first invoice. Future shipping is quoted monthly, with an itemized email at least seven days before automatic payment. Membership renews at your selected interval until you cancel renewal.",
             },
           },
         },

@@ -102,14 +102,18 @@ export async function runWorker(
     const members = (
       await pool.query<import("./model").Membership>(
         `SELECT * FROM grim.memberships WHERE program_id=$1 AND customer_id IS NOT NULL
-       ORDER BY last_reconciled_at NULLS FIRST,created_at LIMIT 100`,
+       ORDER BY EXISTS (
+         SELECT 1 FROM grim.calendar_plans cp WHERE cp.membership_id=grim.memberships.id
+           AND cp.next_charge<=now() AND (cp.stop_at IS NULL OR cp.stop_at>cp.next_charge)
+       ) DESC,last_reconciled_at NULLS FIRST,created_at LIMIT 100`,
         [mode],
       )
     ).rows;
     for (const member of members) {
       if (Date.now() >= workDeadline) break;
       try {
-        await service.refreshMember(member.owner_id, member.id);
+        if (!member.tier_snapshot.calendar_start || member.subscription_id)
+          await service.refreshMember(member.owner_id, member.id);
         if (member.tier_snapshot.billing && Date.now() < workDeadline)
           await runManagedMember(
             service,

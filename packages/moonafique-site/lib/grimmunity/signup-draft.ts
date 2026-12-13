@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { extraMonths } from "./calendar";
 import type { TierId } from "./tiers";
 
 export const signupDraftLifetime = 30 * 60_000;
@@ -11,7 +12,7 @@ export const blankSignupFields: SignupFields = {
 const color = z.string().max(40);
 const draftSchema = z.object({
   version: z.literal(1), scope: z.string().max(200), createdAt: z.number().finite(),
-  keeperMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
+  extras: extraMonths.optional(),
   tierId: z.string(), billingMonths: z.union([z.literal(1), z.literal(6), z.literal(12)]),
   fields: z.object({
     color_0: color, color_1: color, color_2: color, color_3: color, color_4: color, color_5: color,

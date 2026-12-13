@@ -45,7 +45,12 @@ async function main() {
   const pool = database();
   const mode = grimMode();
   try {
-    if (command === "migrate") {
+    if (command === "calendar-transition") {
+      const { transitionMember } = await import("../../lib/grimmunity/calendar-transition");
+      const id = z.string().uuid().parse(arg);
+      const notifiedAt = z.iso.datetime().parse(process.argv[4]);
+      console.log(await transitionMember(club(), id, new Date(notifiedAt), process.argv[5] === "--apply"));
+    } else if (command === "migrate") {
       await migrate(pool);
       console.log("Grim migration applied. Enrollment remains disabled.");
     } else if (command === "seed-sandbox") {
@@ -199,7 +204,7 @@ async function main() {
       );
     } else
       throw Error(
-        "Use migrate, seed-sandbox, configure <json>, check, enable-sandbox, disable, edition <json>, expire, retry-events, reconcile [invoice], outbox [--send], or portal-sandbox.",
+        "Use calendar-transition <membership UUID> <notified UTC timestamp> [--apply], migrate, seed-sandbox, configure <json>, check, enable-sandbox, disable, edition <json>, expire, retry-events, reconcile [invoice], outbox [--send], or portal-sandbox.",
       );
   } finally {
     await pool.end();

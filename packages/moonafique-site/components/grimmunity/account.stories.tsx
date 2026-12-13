@@ -159,3 +159,24 @@ export const RefundHold: Story = {
     },
   },
 };
+
+const combined = storyOrder("grimm_keeper");
+combined.tier_snapshot = { ...combined.tier_snapshot, keeper_extras: ["2026-09","2026-10"] };
+combined.amount_paid += 6000;
+export const WithExtraGrimms: Story = {
+  args: { view: { ...storyAccount("grimm_keeper"), orders: [combined] } },
+};
+
+export const ScheduledFirstPayment: Story = {
+  args: {
+    view: {
+      membership: {
+        ...managedKeeper, subscription_id: null, status: "scheduled",
+        period_end: new Date("2027-01-01T12:00:00Z"),
+        tier_snapshot: { ...managedKeeper.tier_snapshot, calendar_start: "2027-01",
+          billing_options: managedOptions, billing: managedOptions[0] },
+      },
+      orders: [], exceptions: [],
+    },
+  },
+};

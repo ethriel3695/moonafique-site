@@ -20,6 +20,7 @@ export async function migrate(pool: Pool) {
     [13, "013_email_opt_in.sql"],
     [14, "014_custom_reference_photos.sql"],
     [15, "015_staff_signup_notices.sql"],
+    [16, "016_calendar_billing.sql"],
   ] as const) {
     const sql = await readFile(
       path.join(process.cwd(), "db/grimmunity", filename),

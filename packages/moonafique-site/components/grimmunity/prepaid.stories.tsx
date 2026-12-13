@@ -258,3 +258,24 @@ export const AnnualACEOPrintsSignup: Story = {
 export const MonthlyOriginals: Story = {
   args: { membership: "aceo_originals", months: 1 },
 };
+
+export const ScheduledWithAddOns: Story = {
+  render: () => {
+    const member = storyMember("grimm_keeper");
+    member.tier_snapshot = {
+      ...member.tier_snapshot, calendar_start: "2027-01", keeper_extras: ["2026-11"],
+      billing: { months: 1, discount: 0, amount: 3000, price_id: member.tier_snapshot.price_id },
+    };
+    return <BillingSummary fixture member={member} view={{
+      membership: member, orders: [], exceptions: [], billingCycles: [{
+        calendar: true, initial: true, extra_months: ["2026-11"], membership_id: member.id,
+        invoice_id: "in_story", state: "initial", period_start: new Date("2027-01-01T12:00:00Z"),
+        period_end: new Date("2027-02-01T12:00:00Z"), address_snapshot: storyAddress,
+        parcel: { length: 8, width: 8, height: 8, weight: 16 }, rate: null, membership_amount: 3000,
+        shipping_amount: 900, tax_amount: 0, total: 6900, fingerprint: null, notice_id: null,
+        invoice_url: null, notice_version: 1, charge_at: new Date("2027-01-01T12:00:00Z"),
+        attempted_at: null, coverage_invoice_id: null, hold_reason: null, notice_delivered_at: null, notice_failed_at: null,
+      }],
+    }} />;
+  },
+};

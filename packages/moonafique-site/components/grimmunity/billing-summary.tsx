@@ -1,3 +1,5 @@
+import { extraPrice } from "@/lib/grimmunity/calendar";
+import { editionMonth } from "@/lib/grimmunity/presentation";
 import { dateLabel, money, type Membership } from "@/lib/grimmunity/model";
 import type { AccountView } from "@/lib/grimmunity/queries";
 import { ClubAction } from "./actions";
@@ -31,6 +33,13 @@ export function BillingSummary({
         {billing.discount ? ` · ${billing.discount}% membership savings` : ""}.
         Shipping is quoted and billed separately for each monthly delivery.
       </p>
+      {member.tier_snapshot.calendar_start && member.status !== "canceled" && (
+        <p className="mt-3 font-semibold">
+          {member.status === "scheduled" && member.period_end
+            ? `Card saved. First payment on ${dateLabel(member.period_end)}.`
+            : "Payments are scheduled for the 1st of each month."}
+        </p>
+      )}
       {coverage && (
         <p className="mt-3 font-semibold">
           {coverage.financial_state === "paid"
@@ -62,6 +71,12 @@ export function BillingSummary({
                     : price(cycle.membership_amount)}
                 </dd>
               </div>
+              {!!cycle.extra_months?.length && (
+                <div className="flex justify-between gap-3">
+                  <dt>One-time Grimms · {cycle.extra_months.map(editionMonth).join(", ")}</dt>
+                  <dd>{price(cycle.extra_months.length * extraPrice)}</dd>
+                </div>
+              )}
               <div className="flex justify-between gap-3">
                 <dt>
                   Shipping
@@ -94,7 +109,7 @@ export function BillingSummary({
                 : cycle.state === "canceled"
                   ? "Canceled · no further payment will be requested for this invoice."
                   : cycle.state === "initial"
-                    ? "Review and pay your first itemized invoice to confirm this delivery."
+                    ? cycle.calendar ? "Your scheduled payment is being prepared." : "Review and pay your first itemized invoice to confirm this delivery."
                     : cycle.state === "hold"
                       ? "Payment is on hold for review. Contact Moonafique before paying or changing this invoice."
                       : cycle.state === "paying"
@@ -104,7 +119,7 @@ export function BillingSummary({
                           : "Waiting for the shipping quote or delivery of your billing notice. Automatic payment is blocked."}
             </p>
             {cycle.invoice_url &&
-              (cycle.state === "initial" ||
+              ((cycle.state === "initial" && !cycle.calendar) ||
                 (cycle.state === "hold" &&
                   cycle.hold_reason === "payment_needs_attention")) && (
                 <a

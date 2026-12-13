@@ -1,3 +1,5 @@
+import { calendarProblem, cancelCalendar, prepareCalendar } from "./calendar-billing";
+import { onChargeDay } from "./calendar";
 import { keeperReleaseForPeriod } from "./keeper-releases";
 import { tierClub } from "./tiers";
 import { acceptsPayment, monthlyEdition, rollingMembershipsConfigured } from "./rolling-enrollment";
@@ -22,6 +24,8 @@ import type { ShippingQuote } from "./shipping";
 
 const DAY = 86400000;
 export type BillingCycle = {
+  calendar?: boolean;
+  extra_months?: string[];
   invoice_id: string;
   membership_id: string;
   initial: boolean;
@@ -362,7 +366,9 @@ export async function managedPayment(
     "SELECT * FROM grim.billing_replacements WHERE replacement_invoice_id=$1 AND membership_id=$2",
     [i.id, m.id],
   );
-  const problem = invoiceProblem(c, p, m, i, cycle.rate, replacement);
+  const problem = cycle.calendar
+    ? calendarProblem(c.billing.managed!, p, m, i, cycle)
+    : invoiceProblem(c, p, m, i, cycle.rate, replacement);
   if (
     problem ||
     invoiceFingerprint(i) !== cycle.fingerprint ||
@@ -375,10 +381,11 @@ export async function managedPayment(
       coverage: null,
     };
   const line = deliveryLine(c, p, i)!;
-  if (!i.paidAt || i.paidAt < line.start)
+  if (!i.paidAt || i.paidAt < line.start || (cycle.calendar && !onChargeDay(new Date(i.paidAt * 1000), cycle.period_start)))
     return { reason: "unexpected_billing_period", coverage: null };
   const base = i.lines.find(
     (line) =>
+      (cycle.calendar && line.metadata?.grim_line === "membership") ||
       line.price === m.tier_snapshot.billing!.price_id ||
       (replacement &&
         line.metadata?.grim_membership_price ===
@@ -454,8 +461,8 @@ async function queueNotice(
   m: Membership,
   cycle: BillingCycle,
 ) {
-  const at = plannedChargeDate(c.now());
-  const rolling = !!m.tier_snapshot.rolling_signup_at;
+  const at = cycle.calendar ? cycle.period_start : plannedChargeDate(c.now());
+  const rolling = !!(m.tier_snapshot.rolling_signup_at || m.tier_snapshot.calendar_start);
   const edition = await monthlyEdition(db, p, cycle.period_start, rolling);
   if (
     !edition ||
@@ -495,6 +502,7 @@ export async function prepareRenewal(
       "SELECT * FROM grim.memberships WHERE id=$1 AND program_id=$2 FOR UPDATE",
       [membershipId, c.mode],
     );
+    if (m?.tier_snapshot.calendar_start) return;
     if (!m?.tier_snapshot.billing || !m.subscription_id || !m.customer_id)
       return;
     const existing = await one<BillingCycle>(
@@ -543,7 +551,7 @@ export async function prepareRenewal(
       ))
     )
       return;
-    const rolling = !!m.tier_snapshot.rolling_signup_at;
+    const rolling = !!(m.tier_snapshot.rolling_signup_at || m.tier_snapshot.calendar_start);
     const edition = await monthlyEdition(db, p, new Date(line.start * 1000), rolling);
     if (
       !edition ||
@@ -688,14 +696,15 @@ export async function collectRenewal(
       "SELECT * FROM grim.billing_cycles WHERE invoice_id=$1 FOR UPDATE",
       [invoiceId],
     );
-    if (!cycle || cycle.initial || !["noticed", "paying"].includes(cycle.state))
+    if (!cycle || (cycle.initial && !cycle.calendar) ||
+        !["noticed", "paying", ...(cycle.calendar ? ["initial"] : [])].includes(cycle.state))
       return false;
     const m = await one<Membership>(
       db,
       "SELECT * FROM grim.memberships WHERE id=$1 AND program_id=$2",
       [cycle.membership_id, c.mode],
     );
-    if (!m?.subscription_id || !m.tier_snapshot.billing)
+    if (!m?.tier_snapshot.billing || (!cycle.calendar && !m.subscription_id))
       throw new ClubError("invoice_identity_mismatch");
     const i = await c.billing.invoice(invoiceId, p);
     if (i.status === "paid") return false; // Reconciler applies the authoritative paid invoice.
@@ -711,14 +720,30 @@ export async function collectRenewal(
     await c.syncAddress(db, p, m);
     if (!sameAddress(m.address, cycle.address_snapshot))
       return hold(c, db, m, invoiceId, "shipping_address_changed");
-    const s = await c.billing.subscription(
-      m.subscription_id,
-      p,
-      m.tier_snapshot,
-    );
-    if (!s.validPlan || !["active", "past_due"].includes(s.status))
-      return hold(c, db, m, invoiceId, "subscription_changed_after_notice");
-    const rolling = !!m.tier_snapshot.rolling_signup_at;
+    let canceling = m.cancel_at_period_end;
+    if (cycle.calendar) {
+      const plan = await one(db, `SELECT 1 FROM grim.calendar_plans WHERE membership_id=$1
+        AND next_charge=$2 AND (stop_at IS NULL OR stop_at>$2)`, [m.id, cycle.period_start]);
+      if (!plan || !m.seat_held || !cycle.charge_at || !cycle.rate ||
+          cycle.charge_at.getTime() !== cycle.period_start.getTime() ||
+          calendarProblem(c.billing.managed!, p, m, i, cycle))
+        return hold(c, db, m, invoiceId, "calendar_payment_needs_review");
+      if (c.now() < cycle.charge_at) return false;
+      if (m.subscription_id) {
+        const sub = await c.billing.subscription(m.subscription_id, p, m.tier_snapshot);
+        if (!sub.validPlan || sub.status !== "active" || sub.customer !== m.customer_id ||
+            (sub.cancelAtPeriodEnd && cycle.membership_amount !== 0))
+          return hold(c, db, m, invoiceId, "subscription_changed_after_notice");
+      }
+      if (!onChargeDay(c.now(), cycle.charge_at))
+        return hold(c, db, m, invoiceId, "calendar_payment_date_missed");
+    } else {
+      const s = await c.billing.subscription(m.subscription_id!, p, m.tier_snapshot);
+      if (!s.validPlan || !["active", "past_due"].includes(s.status))
+        return hold(c, db, m, invoiceId, "subscription_changed_after_notice");
+      canceling = s.cancelAtPeriodEnd;
+    }
+    const rolling = !!(m.tier_snapshot.rolling_signup_at || m.tier_snapshot.calendar_start);
     const edition = await monthlyEdition(db, p, cycle.period_start, rolling);
     if (
       !edition ||
@@ -731,7 +756,7 @@ export async function collectRenewal(
       "SELECT * FROM grim.prepaid_periods WHERE membership_id=$1 AND financial_state='paid' AND period_start<=$2 AND period_end>=$3 ORDER BY period_start DESC LIMIT 1",
       [m.id, cycle.period_start, cycle.period_end],
     );
-    if (s.cancelAtPeriodEnd && !coverage)
+    if (canceling && !coverage)
       return hold(c, db, m, invoiceId, "membership_renewal_canceled");
     if (cycle.membership_amount === 0 && !coverage)
       return hold(c, db, m, invoiceId, "membership_payment_required");
@@ -755,31 +780,41 @@ export async function collectRenewal(
         return hold(c, db, m, invoiceId, "prepaid_payment_adjustment");
       }
     }
-    const notice = await one<{
-      delivered_at: Date | null;
-      delivery_failed_at: Date | null;
-    }>(
-      db,
-      "SELECT delivered_at,delivery_failed_at FROM grim.outbox WHERE id=$1 AND state='sent'",
-      [cycle.notice_id],
-    );
-    if (notice?.delivery_failed_at)
-      return hold(c, db, m, invoiceId, "renewal_notice_delivery_failed");
-    if (!notice?.delivered_at) return false;
-    if (
-      !cycle.charge_at ||
-      notice.delivered_at.getTime() + 7 * DAY > cycle.charge_at.getTime() ||
-      c.now().getTime() > cycle.charge_at.getTime() + DAY
-    ) {
-      await queueNotice(c, db, p, m, cycle);
+    if (cycle.calendar && (!approved || (c.mode === "live" && process.env.GRIM_FIRST_COLLECTION !== "approved")))
       return false;
+    // Signup explicitly authorizes the first dated total. Renewals always
+    // require a delivered seven-day notice, including postage-only months.
+    if (!cycle.initial) {
+      const notice = await one<{
+        delivered_at: Date | null;
+        delivery_failed_at: Date | null;
+      }>(
+        db,
+        "SELECT delivered_at,delivery_failed_at FROM grim.outbox WHERE id=$1 AND state='sent'",
+        [cycle.notice_id],
+      );
+      if (notice?.delivery_failed_at)
+        return hold(c, db, m, invoiceId, "renewal_notice_delivery_failed");
+      if (!notice?.delivered_at) {
+        if (cycle.calendar) return hold(c, db, m, invoiceId, "calendar_notice_missing");
+        return false;
+      }
+      if (
+        !cycle.charge_at ||
+        notice.delivered_at.getTime() + 7 * DAY > cycle.charge_at.getTime() ||
+        c.now().getTime() > cycle.charge_at.getTime() + DAY
+      ) {
+        if (cycle.calendar) return hold(c, db, m, invoiceId, "calendar_notice_window_missed");
+        await queueNotice(c, db, p, m, cycle);
+        return false;
+      }
+      if (
+        !approved ||
+        c.now() < cycle.charge_at ||
+        c.now().getTime() < notice.delivered_at.getTime() + 7 * DAY
+      )
+        return false;
     }
-    if (
-      !approved ||
-      c.now() < cycle.charge_at ||
-      c.now().getTime() < notice.delivered_at.getTime() + 7 * DAY
-    )
-      return false;
     await db.query(
       "UPDATE grim.billing_cycles SET state='paying',attempted_at=$2 WHERE invoice_id=$1",
       [invoiceId, c.now()],
@@ -838,6 +873,7 @@ export async function cancelManaged(
       "SELECT * FROM grim.memberships WHERE id=$1 AND owner_id=$2 AND program_id=$3 FOR UPDATE",
       [membershipId, owner, c.mode],
     );
+    if (m?.tier_snapshot.calendar_start && await cancelCalendar(c, db, m)) return;
     if (!m?.tier_snapshot.billing || !m.subscription_id)
       throw new ClubError("membership_not_found", 404);
     const coverage = await one<{ ending: Date | null }>(
@@ -955,8 +991,31 @@ export async function runManagedMember(
   approved: boolean,
   deadline = Infinity,
 ) {
-  if (!m.tier_snapshot.billing || !c.billing.managed || !m.subscription_id)
+  if (!m.tier_snapshot.billing || !c.billing.managed) return;
+  if (m.tier_snapshot.calendar_start) {
+    if (c.mode === "live" && process.env.GRIM_FIRST_COLLECTION !== "approved") return;
+    const result = await prepareCalendar(c, shipping, m);
+    if (!result?.invoice) return;
+    const id = result.invoice;
+    await transaction(c.pool, async db => {
+      const p = await lockedProgram(db, c.mode);
+      const cycle = await one<BillingCycle>(db,
+        "SELECT * FROM grim.billing_cycles WHERE invoice_id=$1 AND calendar FOR UPDATE", [id]);
+      if (cycle?.state !== "preparing") return;
+      const invoice = result.prepared ?? await c.billing.invoice(id, p);
+      if (invoice.status !== "open" || calendarProblem(c.billing.managed!, p, m, invoice, cycle))
+        return hold(c, db, m, id, "calendar_payment_needs_review");
+      await db.query(`UPDATE grim.billing_cycles SET fingerprint=$2,
+        state=CASE WHEN initial THEN 'initial' ELSE state END,
+        notice_version=CASE WHEN initial THEN 1 ELSE notice_version END WHERE invoice_id=$1`,
+        [id, invoiceFingerprint(invoice)]);
+      if (!cycle.initial) await queueNotice(c, db, p, m, cycle);
+    });
+    await c.reconcileInvoice(id);
+    await collectRenewal(c, id, c.mode === "sandbox" || process.env.GRIM_FIRST_COLLECTION === "approved");
     return;
+  }
+  if (!m.subscription_id) return;
   const pending = await c.billing.managed.pending(m);
   const cycles = (
     await c.pool.query<BillingCycle>(
@@ -1012,7 +1071,7 @@ export async function expireInitialPayments(
   const rows = (
     await c.pool.query<{ invoice_id: string }>(
       `SELECT b.invoice_id FROM grim.billing_cycles b JOIN grim.memberships m ON m.id=b.membership_id
-    JOIN grim.reservations r ON r.membership_id=m.id WHERE m.program_id=$1 AND b.initial AND b.state='initial' AND r.state='converted'
+    JOIN grim.reservations r ON r.membership_id=m.id WHERE m.program_id=$1 AND b.initial AND NOT b.calendar AND b.state='initial' AND r.state='converted'
     AND r.expires_at<$2 AND ($3::text IS NULL OR b.invoice_id=$3) ORDER BY r.expires_at LIMIT $4`,
       [
         c.mode,

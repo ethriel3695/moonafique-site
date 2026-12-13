@@ -10,7 +10,17 @@ import {
 import { membershipBilling } from "./billing-options";
 import type { ShippingRate } from "../shippo";
 
+export type CalendarLine = {
+  key: string;
+  product: string;
+  amount: number;
+  start: number;
+  end: number;
+  description: string;
+};
 export interface ManagedBilling {
+  schedule?(p: Program, m: Membership, r: Reservation, s: Session): Promise<void>;
+  calendarInvoice?(p: Program, m: Membership, month: string, lines: CalendarLine[]): Promise<Invoice>;
   replace(
     p: Program,
     m: Membership,
@@ -133,6 +143,64 @@ export class ManagedStripe implements ManagedBilling {
       throw new ClubError("invalid_price", 503);
     return price.id;
   }
+  async schedule(p: Program, m: Membership, r: Reservation, s: Session) {
+    if (!s.setupIntent || !m.customer_id) throw new ClubError("checkout_identity_mismatch");
+    const setup = await this.stripe.setupIntents.retrieve(s.setupIntent);
+    if (setup.status !== "succeeded" || setup.livemode !== (p.id === "live") ||
+        id(setup.customer) !== m.customer_id || setup.metadata?.grim_reservation !== r.id ||
+        setup.metadata?.grim_program !== p.id || !setup.payment_method)
+      throw new ClubError("checkout_identity_mismatch");
+    await this.stripe.customers.update(m.customer_id, {
+      invoice_settings: { default_payment_method: id(setup.payment_method) },
+    }, { idempotencyKey: `grim:card:${r.id}` });
+  }
+
+  // Calendar invoices are app-scheduled and never advance on Stripe's clock.
+  async calendarInvoice(p: Program, m: Membership, month: string, lines: CalendarLine[]) {
+    const customer = m.customer_id;
+    if (!customer) throw new ClubError("customer_missing");
+    const key = `grim:calendar:${m.id}:${month}`;
+    const matches: Stripe.Invoice[] = [];
+    for await (const invoice of this.stripe.invoices.list({ customer, limit: 100 })) {
+      if (invoice.metadata?.grim_calendar === m.id && invoice.metadata.grim_month === month)
+        matches.push(invoice);
+    }
+    if (matches.length > 1) throw new ClubError("renewal_needs_review");
+    const previous = m.subscription_id ? await this.stripe.subscriptions.retrieve(m.subscription_id) : null;
+    if (previous && (previous.status !== "active" || id(previous.customer) !== customer ||
+        previous.pause_collection?.behavior !== "keep_as_draft" || previous.pause_collection.resumes_at ||
+        !previous.default_payment_method))
+      throw new ClubError("subscription_changed_after_notice");
+    const invoice = matches[0] ?? await this.stripe.invoices.create({
+      ...(previous && { default_payment_method: id(previous.default_payment_method) }),
+      customer, currency: p.currency, collection_method: "send_invoice",
+      auto_advance: false, days_until_due: 30, pending_invoice_items_behavior: "exclude",
+      automatic_tax: { enabled: p.tax_mode !== "not_collecting" },
+      metadata: { grim_calendar: m.id, grim_month: month, grim_program: p.id },
+    }, { idempotencyKey: key });
+    if (invoice.auto_advance || invoice.livemode !== (p.id === "live") ||
+        id(invoice.customer) !== customer || invoice.collection_method !== "send_invoice")
+      throw new ClubError("invoice_identity_mismatch");
+    if (invoice.status === "draft") {
+      const prior = await this.stripe.invoices.listLineItems(invoice.id, { limit: 100 });
+      if (prior.has_more || prior.data.some(l => !lines.some(item => item.key === l.metadata?.grim_line)))
+        throw new ClubError("unexpected_invoice_lines");
+      for (const line of lines) {
+        if (prior.data.some(l => l.metadata?.grim_line === line.key)) continue;
+        await this.stripe.invoiceItems.create({
+          customer, invoice: invoice.id, description: line.description,
+          price_data: { currency: p.currency, product: line.product, unit_amount: line.amount,
+            ...(p.tax_mode !== "not_collecting" && { tax_behavior: p.tax_mode }) },
+          period: { start: line.start, end: line.end },
+          metadata: { grim_line: line.key },
+        }, { idempotencyKey: `${key}:${line.key}` });
+      }
+      await this.stripe.invoices.finalizeInvoice(invoice.id, { auto_advance: false },
+        { idempotencyKey: `${key}:finalize` });
+    }
+    return this.invoice(invoice.id, p);
+  }
+
   async start(p: Program, m: Membership, r: Reservation, s: Session) {
     if (
       !m.customer_id ||

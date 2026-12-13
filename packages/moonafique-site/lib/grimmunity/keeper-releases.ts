@@ -34,6 +34,10 @@ async function availablePastReleases(
        SELECT COALESCE(i.tier_snapshot->>'keeper_release',batch.month) AS month, i.membership_id
        FROM grim.entitlements i JOIN grim.editions batch ON batch.id=i.edition_id
        WHERE batch.program_id=$1 AND i.allocated AND i.tier_snapshot->>'id'='grimm_keeper'
+       UNION
+       SELECT jsonb_array_elements_text(i.tier_snapshot->'keeper_extras'),i.membership_id
+       FROM grim.entitlements i JOIN grim.memberships m ON i.membership_id=m.id
+       WHERE m.program_id=$1 AND i.allocated AND i.tier_snapshot->>'id'='grimm_keeper'
      ), releases AS (
        SELECT month, period_open, period_close,
               (tier_allocations->'grimm_keeper'->>'capacity')::int AS capacity
@@ -49,7 +53,7 @@ async function availablePastReleases(
        SELECT e.month, r.membership_id FROM grim.reservations r
        JOIN grim.memberships m ON m.id=r.membership_id
        JOIN grim.editions batch ON batch.id=r.edition_id
-       JOIN releases e ON e.month>=batch.month OR r.tier_snapshot->'keeper_sequence' ? e.month
+       JOIN releases e ON e.month>=batch.month OR r.tier_snapshot->'keeper_sequence' ? e.month OR r.tier_snapshot->'keeper_extras' ? e.month
        WHERE r.program_id=$1 AND r.tier_snapshot->>'id'='grimm_keeper'
          AND r.membership_id IS DISTINCT FROM $5::uuid AND (
          r.state IN ('creating','open','review') OR

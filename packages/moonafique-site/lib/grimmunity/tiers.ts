@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { extraMonths, monthKey } from "./calendar";
 import { billingOptionSchema, membershipBilling } from "./billing-options";
 
 export const tierIds = [
@@ -41,6 +42,8 @@ export const tierSchema = z
     billing: billingOptionSchema.optional(),
     // Reserved designs in delivery order, through the signup month.
     keeper_sequence: z.array(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)).nonempty().optional(),
+    calendar_start: monthKey.optional(),
+    keeper_extras: extraMonths.optional(),
     keeper_release: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
     rolling_signup_at: z.iso.datetime().optional(),
   })

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { extraMonths, monthKey } from "./calendar";
 import { tierIds, type Tier, type ClubId, type TierAllocations } from "./tiers";
 import { preferencesSchema, type ColorPreferences } from "./preferences";
 
@@ -198,11 +199,8 @@ export const checkoutInput = z
     country: z.string().regex(/^[A-Z]{2}$/),
     consent: z.literal(true),
     preferences: preferencesSchema.optional(),
-    keeperStart: z.object({
-      current: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-      next: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
-      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-    }).strict().optional(),
+    firstMonth: monthKey.optional(),
+    extras: extraMonths.optional(),
     shippingQuoteId: z.string().uuid().optional(),
     billingMonths: z
       .union([z.literal(1), z.literal(6), z.literal(12)])

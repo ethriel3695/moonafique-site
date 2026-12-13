@@ -126,10 +126,12 @@ function OfferTerms({
   program,
   edition,
   club,
+  firstMonth,
 }: {
   program: Program;
   edition: Edition;
   club: ClubId;
+  firstMonth?: string;
 }) {
   return (
     <dl className="mb-6 space-y-4 text-sm leading-6">
@@ -159,7 +161,9 @@ function OfferTerms({
       <div>
         <dt className="font-bold">Billing</dt>
         <dd>
-          {program.billing_policy === "notice_shipping_v1"
+          {firstMonth
+            ? "Save your card now. Membership starts on the 1st of next month. Shipping is billed on the 1st each month. Membership renews monthly or every six or twelve months. We’ll send an itemized email at least seven days before renewal payments. Cancel renewal in your account."
+            : program.billing_policy === "notice_shipping_v1"
             ? "Choose monthly membership, six months paid upfront with 5% off, or twelve months paid upfront with 10% off. Deliveries still arrive monthly. Shipping is quoted monthly and shown with membership, tax, total, and payment date in an email delivered at least seven days before automatic renewal payment. Review and pay your first itemized invoice after saving your card. Cancel membership renewal in your account."
             : "Pay your monthly total today. Your membership renews on the same date each month until you cancel. Your account shows your next payment date."}
         </dd>
@@ -203,6 +207,7 @@ export function OfferView({
   availability = {},
   availabilityEditionId = null,
   keeperReleases,
+  firstMonth,
   club = "grimm",
   existingMembershipName,
   signedIn = false,
@@ -216,6 +221,7 @@ export function OfferView({
   interestEnabled?: boolean;
   availability?: TierAvailability;
   availabilityEditionId?: string | null;
+  firstMonth?: string;
   keeperReleases?: import("@/lib/grimmunity/keeper-releases").KeeperRelease[];
   club?: ClubId;
   existingMembershipName?: string;
@@ -241,7 +247,7 @@ export function OfferView({
     configured &&
     !!program?.enabled &&
     !!edition &&
-    (rolling ? edition.state !== "vaulted" && now >= edition.period_open && now < edition.period_close :
+    (rolling ? edition.state !== "vaulted" && (firstMonth ? edition.month === firstMonth && now.getTime() < edition.period_open.getTime() - 31 * 60000 : now >= edition.period_open && now < edition.period_close) :
       edition.state === "open" && now >= edition.enrollment_open &&
       now.getTime() < edition.enrollment_close.getTime() - 31 * 60000) &&
     program.tiers.every(
@@ -271,9 +277,9 @@ export function OfferView({
                     </div>
                     <h3 className="text-2xl">{tier.name}</h3>
                     <p className="mt-3 text-sm leading-6">{tier.description}</p>
-                    {tier.id === "grimm_keeper" && (
+                    {firstMonth && tier.id === "grimm_keeper" && (
                       <p className="mt-3 text-sm font-semibold leading-6">
-                        Start with this month’s Grimm or choose an earlier release while copies last.
+                        Add available past Grimms to your first box for $30 each.
                       </p>
                     )}
                     <p className="mt-6 text-3xl font-bold">
@@ -389,6 +395,7 @@ export function OfferView({
                 />
                 <h2 className="text-xl">After you join</h2>
                 <p className="mt-2 text-sm leading-6">
+                  {firstMonth && !existingMembershipName && `Your first payment is on ${dateLabel(edition!.period_open)}. `}
                   You can check your payments, delivery details, and renewal settings in your account.
                 </p>
               </div>
@@ -492,6 +499,7 @@ export function OfferView({
           ) : open && program && edition ? (
             <JoinForm
               key={`${program.id}:${club}:${edition.id}`}
+              firstMonth={firstMonth}
               keeperReleases={grimm ? keeperReleases : undefined}
               draftScope={`${program.id}:${club}:${edition.id}`}
               tiers={program.tiers.filter((tier) => tierClub(tier) === club)}
@@ -504,7 +512,7 @@ export function OfferView({
               fixture={fixture}
               managedBilling={program.billing_policy === "notice_shipping_v1"}
             >
-              <OfferTerms club={club} program={program} edition={edition} />
+              <OfferTerms firstMonth={firstMonth} club={club} program={program} edition={edition} />
             </JoinForm>
           ) : (
             <>
@@ -738,6 +746,9 @@ function SingleAccountContent({
                     </>
                   )}
                 </p>
+                {!!o.tier_snapshot.keeper_extras?.length && (
+                  <p className="my-3 font-bold">One-time Grimms in this box · {o.tier_snapshot.keeper_extras.map(editionMonth).join(", ")}</p>
+                )}
                 {o.tier_snapshot.perks.length > 0 && (
                   <p className="mb-4 text-sm">
                     Included perks: {o.tier_snapshot.perks.join("; ")}
@@ -799,6 +810,9 @@ export function StaffOrders({
           <div>
             <Status>{orderStatus(o)}</Status>
             <p className="mt-3 text-sm font-bold">{publicTierCopy(o.tier_snapshot).name}</p>
+            {!!o.tier_snapshot.keeper_extras?.length && (
+              <p className="my-3 font-bold">One-time Grimms in this box · {o.tier_snapshot.keeper_extras.map(editionMonth).join(", ")}</p>
+            )}
             {o.tier_snapshot.perks.length > 0 && (
               <p className="mt-2 text-sm">
                 Included perks: {o.tier_snapshot.perks.join("; ")}

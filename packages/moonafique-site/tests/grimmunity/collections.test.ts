@@ -608,52 +608,30 @@ it("recovers an uncertain transaction only when its order reference and rate mat
   expect(buys).toBe(0);
 });
 
-it("serializes the last past Grimm and holds the rest of its sequence until the checkout is released", async () => {
-  now = new Date("2027-01-02T18:00:00Z");
-  await pool.query(`UPDATE grim.editions SET state='closed',
-    tier_allocations=jsonb_set(tier_allocations,'{grimm_keeper,capacity}','1') WHERE month<'2027-01'`);
-  const current = (await pool.query<Edition>("SELECT * FROM grim.editions WHERE month='2027-01'")).rows[0];
-  const choices = () => keeperReleases(pool, current, now);
-  expect(await choices()).toEqual([{ month: "2027-01" }, { month: "2026-12" }, { month: "2026-11" }]);
-  const owners = ["a", "b"].map(id => ({ id, email: id + "@example.invalid" }));
-  const keeperStart = { current: current.month, month: "2026-11" };
-  const requests = await Promise.all(owners.map(async owner => ({ ...await input(owner.id), keeperStart })));
-  const attempts = await Promise.allSettled(owners.map((owner, i) => c.reserve(owner, requests[i])));
-  expect(attempts.filter(a => a.status === "fulfilled")).toHaveLength(1);
-  expect(attempts.find(a => a.status === "rejected")?.reason.code).toBe("keeper_release_unavailable");
-  expect(await choices()).toEqual([{ month: "2027-01" }]);
-  const winner = attempts.findIndex(a => a.status === "fulfilled");
-  const retry = await c.reserve(owners[winner], requests[winner]);
-  expect(retry.tier_snapshot.keeper_sequence).toEqual(["2026-11","2026-12","2027-01"]);
-  await expect(c.reserve(owners[winner], { ...requests[winner], keeperStart: { ...keeperStart, month: current.month } }))
-    .rejects.toThrow("keeper_release_conflict");
-  const previous = (await pool.query("SELECT id FROM grim.editions WHERE month='2026-12'")).rows[0];
-  const vault = () => setEditionState(c, "staff", { id: previous.id, state: "vaulted" });
-  await expect(vault()).rejects.toThrow("keeper_release_reserved");
-  await pool.query("UPDATE grim.reservations SET state='released'");
-  expect(await choices()).toHaveLength(3);
-  await vault();
-  expect(await choices()).toEqual([{ month: "2027-01" }, { month: "2026-11" }]);
-  const other = 1 - winner;
-  await expect(c.reserve(owners[other], { ...requests[other], keeperStart: { ...keeperStart, next: "2026-12" } }))
-    .rejects.toThrow("keeper_release_unavailable");
-  const gap = await c.reserve(owners[other], requests[other]);
-  expect(gap.tier_snapshot.keeper_sequence).toEqual(["2026-11", "2027-01"]);
+it("rejects the retired starting-release form and add-ons outside calendar billing", async () => {
+  const owner = { id: "c", email: "c@example.invalid" };
+  const request = await input(owner.id);
+  await expect(c.reserve(owner, { ...request, keeperStart: { current: "2026-11", month: "2026-10" } })).rejects.toThrow();
+  await expect(c.reserve(owner, { ...request, extras: ["2026-10"] })).rejects.toThrow("keeper_release_unavailable");
 });
 
-it("rejects unavailable, stale, future and non-Grimmoire choices", async () => {
-  now = new Date("2026-12-02T18:00:00Z");
+it("keeps reserved past releases out of the vault", async () => {
   const owner = { id: "c", email: "c@example.invalid" };
-  const keeperStart = { current: "2026-12", month: "2026-11" };
-  const request = await input(owner.id);
-  for (const state of ["draft", "vaulted"]) {
-    await pool.query("UPDATE grim.editions SET state=$1 WHERE month='2026-11'", [state]);
-    await expect(c.reserve(owner, { ...request, keeperStart })).rejects.toThrow("keeper_release_unavailable");
-  }
-  for (const month of ["2027-01", "2020-01"])
-    await expect(c.reserve(owner, { ...request, keeperStart: { ...keeperStart, month } })).rejects.toThrow("keeper_release_unavailable");
-  await expect(c.reserve(owner, { ...request, keeperStart: { ...keeperStart, current: "2026-11" } })).rejects.toThrow("keeper_release_unavailable");
-  await expect(c.reserve(owner, { ...await input(owner.id, "grimm_starter"), keeperStart })).rejects.toThrow("keeper_release_unavailable");
-  const current = await c.reserve(owner, { ...request, keeperStart: { ...keeperStart, month: "2026-12" } });
-  expect(current.tier_snapshot.keeper_sequence).toBeUndefined();
+  now = new Date("2027-01-02T18:00:00Z");
+  const reservation = await c.reserve(owner, await input(owner.id));
+  await pool.query("UPDATE grim.reservations SET tier_snapshot=$1",
+    [{ ...reservation.tier_snapshot, keeper_extras: ["2026-11"] }]);
+  await pool.query(`UPDATE grim.editions SET tier_allocations=jsonb_set(tier_allocations,'{grimm_keeper,capacity}','1')`);
+  const previous = (await pool.query("SELECT id FROM grim.editions WHERE month='2026-11'")).rows[0];
+  const current = (await pool.query<Edition>("SELECT * FROM grim.editions WHERE month='2027-01'")).rows[0];
+  await expect(setEditionState(c, "staff", { id: previous.id, state: "vaulted" })).rejects.toThrow("keeper_release_reserved");
+  expect(await keeperReleases(pool, current, now)).toEqual([{ month:"2027-01" }, { month:"2026-12" }]);
+  await pool.query("UPDATE grim.reservations SET state='released'");
+  expect(await keeperReleases(pool, current, now)).toHaveLength(3);
+});
+
+it("caps the combined shipping box at 12 inches and 64 ounces", () => {
+  for (const count of [7,8,12])
+    expect(shippingParcel({id: "grimm_keeper", keeper_extras: Array(count-1).fill("2026-10")}))
+      .toEqual({length:12,width:12,height:12,weight:64});
 });

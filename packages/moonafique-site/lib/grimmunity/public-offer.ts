@@ -1,4 +1,4 @@
-import { enrollmentAllowed, rollingEnrollment, rollingMembershipsConfigured } from "./rolling-enrollment";
+import { calendarSignup, enrollmentAllowed, rollingEnrollment, rollingMembershipsConfigured } from "./rolling-enrollment";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { database, one } from "./db";
 import { keeperReleases } from "./keeper-releases";
@@ -42,6 +42,7 @@ export async function publicOfferProps(club: ClubId) {
     ? await keeperReleases(database(), edition, now) : undefined;
   return {
     program: displayedProgram,
+    firstMonth: displayedProgram && calendarSignup(displayedProgram, rollingEnrollment(club)) ? edition?.month : undefined,
     keeperReleases: releases,
     existingMembershipName,
     signedIn,

@@ -79,7 +79,7 @@ export async function drainOutbox(
          AND (NOT $4::boolean OR EXISTS (
            SELECT 1 FROM grim.billing_cycles b JOIN grim.memberships m ON m.id=b.membership_id
            WHERE b.notice_id=o.id AND m.id=o.membership_id AND m.club = ANY($5::text[]) AND b.state='noticed'
-             AND b.period_start >= (m.tier_snapshot->>'rolling_signup_at')::timestamptz
+             AND (b.calendar OR b.period_start >= (m.tier_snapshot->>'rolling_signup_at')::timestamptz)
          ) OR EXISTS (
            SELECT 1 FROM grim.entitlements e WHERE e.membership_id=o.membership_id
              AND o.dedupe_key=o.program_id||':purchase:'||e.invoice_id

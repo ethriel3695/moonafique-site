@@ -1,4 +1,6 @@
-import { enrollmentAllowed, rollingEnrollment, signupEdition } from "./rolling-enrollment";
+import { keeperReleases } from "./keeper-releases";
+import { extraPrice } from "./calendar";
+import { calendarSignup, enrollmentAllowed, rollingEnrollment, signupEdition } from "./rolling-enrollment";
 import { randomUUID } from "node:crypto";
 import type { ShippingGateway, ShippingRate, LabelResult } from "../shippo";
 import { lockedProgram, one, transaction, type DB } from "./db";
@@ -17,11 +19,13 @@ import {
 import type { Grimmunity } from "./service";
 import { tierClub, tierIds, type Tier } from "./tiers";
 import { z } from "zod";
+import { extraMonths } from "./calendar";
 
 export type ShippingQuote = {
   id: string;
   program_id: Mode;
   owner_id: string;
+  extra_months: string[];
   tier_id: Tier["id"];
   address: Address;
   parcel: Parcel;
@@ -47,7 +51,7 @@ export type ShippingLabel = {
   test: boolean;
 };
 export const shippingQuoteInput = z
-  .object({ tierId: z.enum(tierIds), address: deliveryAddressSchema })
+  .object({ tierId: z.enum(tierIds), address: deliveryAddressSchema, extras: extraMonths.optional() })
   .strict();
 export async function quoteMembership(
   c: Grimmunity,
@@ -57,6 +61,7 @@ export async function quoteMembership(
 ) {
   const input = shippingQuoteInput.parse(raw);
   const club = tierClub({ id: input.tierId });
+  const extras = (input.extras ?? []).sort();
   const id = randomUUID();
   const { tier, parcel } = await transaction(c.pool, async (db) => {
     const p = await lockedProgram(db, c.mode);
@@ -77,6 +82,13 @@ export async function quoteMembership(
       throw new ClubError("unsupported_destination", 400);
     const edition = await signupEdition(db, p, c.now(), rollingEnrollment(club));
     if (!edition) throw new ClubError("enrollment_closed");
+    if (extras.length) {
+      if (tier.id !== "grimm_keeper" || !calendarSignup(p, rollingEnrollment(club)))
+        throw new ClubError("keeper_release_unavailable");
+      const past = (await keeperReleases(db, edition, c.now())).slice(1);
+      if (extras.some(month => !past.some(r => r.month === month)))
+        throw new ClubError("keeper_release_unavailable");
+    }
     const allocation = edition.tier_allocations?.[tier.id];
     if (tier.member_cap !== undefined && !allocation)
       throw new ClubError("edition_configuration_mismatch", 503);
@@ -103,7 +115,7 @@ export async function quoteMembership(
     // Commit a counted request under the program lock before the external API
     // call, so simultaneous requests cannot all bypass the limit.
     await c.audit(db, owner, "shipping_quote_requested", id, { tier: tier.id });
-    return { tier, parcel: shippingParcel(tier) };
+    return { tier, parcel: shippingParcel({ ...tier, keeper_extras: extras }) };
   });
   const result = await gateway.quote(input.address, parcel, `membership:${id}`);
   // Ground Advantage keeps the standard shipping promise consistent. Other carriers
@@ -115,8 +127,8 @@ export async function quoteMembership(
   if (!rate) throw new ClubError("shipping_quote_failed", 503);
   const expires = new Date(c.now().getTime() + 60 * 60000);
   await c.pool.query(
-    `INSERT INTO grim.shipping_quotes(id,program_id,owner_id,tier_id,address,parcel,shipment_id,rate,created_at,expires_at)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    `INSERT INTO grim.shipping_quotes(id,program_id,owner_id,tier_id,address,parcel,shipment_id,rate,created_at,expires_at,extra_months)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
     [
       id,
       c.mode,
@@ -128,13 +140,14 @@ export async function quoteMembership(
       rate,
       c.now(),
       expires,
+      extras,
     ],
   );
   return {
     id,
     rate,
     expiresAt: expires.toISOString(),
-    monthlyTotal: tier.amount + rate.amount,
+    monthlyTotal: tier.amount + rate.amount + extras.length * extraPrice,
   };
 }
 

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { firstOfMonth } from "@/lib/grimmunity/calendar";
+import { dateLabel } from "@/lib/grimmunity/model";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { ClubShell } from "@/components/grimmunity/views";
 import { Button } from "@/components/ui/button";
@@ -13,6 +15,7 @@ export default async function Confirmation({
   const { session_id } = await searchParams;
   let result:
     | {
+        scheduled?: string;
         complete: boolean;
         paid: boolean;
         review?: boolean;
@@ -36,6 +39,7 @@ export default async function Confirmation({
             ? "Your first edition is confirmed."
             : result?.review
               ? "Your edition needs review."
+              : result?.scheduled ? "Your card is saved."
               : result?.invoiceUrl
               ? "Your first collection is almost yours."
               : result?.complete
@@ -47,6 +51,8 @@ export default async function Confirmation({
             ? "Your paid edition is saved in your account. You can review dispatch dates and manage delivery details there."
             : result?.review
               ? "A payment or delivery change needs attention. Check your account or contact Moonafique before paying again."
+              : result?.scheduled
+              ? `No payment was taken at signup. Your first payment is scheduled for ${dateLabel(firstOfMonth(result.scheduled))}. Your order is confirmed after payment.`
               : result?.invoiceUrl
               ? "Your card is saved. Review the membership, first month’s shipping, and tax on your Stripe invoice, then pay to confirm your first delivery. No payment was taken while saving your card."
               : result?.complete
