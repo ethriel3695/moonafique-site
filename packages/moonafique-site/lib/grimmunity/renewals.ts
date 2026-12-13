@@ -1,5 +1,6 @@
 import { calendarProblem, cancelCalendar, prepareCalendar } from "./calendar-billing";
 import { onChargeDay } from "./calendar";
+import { paymentConflict } from "./payment-protection";
 import { keeperReleaseForPeriod } from "./keeper-releases";
 import { tierClub } from "./tiers";
 import { acceptsPayment, monthlyEdition, rollingMembershipsConfigured } from "./rolling-enrollment";
@@ -470,6 +471,8 @@ async function queueNotice(
     !(await keeperReleaseForPeriod(db, m, edition))
   )
     return hold(c, db, m, cycle.invoice_id, "edition_not_ready_for_payment");
+  const conflict = await paymentConflict(db, m.id, edition, cycle.invoice_id, cycle.membership_amount !== 0);
+  if (conflict) return hold(c, db, m, cycle.invoice_id, conflict);
   const message = randomUUID(),
     version = cycle.notice_version + 1;
   await db.query(
@@ -526,15 +529,6 @@ export async function prepareRenewal(
     if (!line || invoice.status !== "draft")
       return hold(c, db, m, invoiceId, "renewal_needs_review");
     if (
-      !existing &&
-      (await one(
-        db,
-        "SELECT invoice_id FROM grim.billing_cycles WHERE membership_id=$1 AND period_start=$2 AND state<>'canceled' LIMIT 1",
-        [m.id, new Date(line.start * 1000)],
-      ))
-    )
-      throw new ClubError("duplicate_shipping_cycle");
-    if (
       await one(
         db,
         "SELECT invoice_id FROM grim.prepaid_periods WHERE membership_id=$1 AND financial_state='hold' LIMIT 1",
@@ -559,6 +553,9 @@ export async function prepareRenewal(
       !(await keeperReleaseForPeriod(db, m, edition))
     )
       return hold(c, db, m, invoiceId, "edition_not_ready_for_payment");
+    const conflict = await paymentConflict(db, m.id, edition, invoiceId,
+      invoice.lines.some(item => item.price === m.tier_snapshot.billing!.price_id));
+    if (conflict) return hold(c, db, m, invoiceId, conflict);
     const parcel = shippingParcel(m.tier_snapshot);
     if (!existing)
       await db.query(
@@ -706,6 +703,8 @@ export async function collectRenewal(
     );
     if (!m?.tier_snapshot.billing || (!cycle.calendar && !m.subscription_id))
       throw new ClubError("invoice_identity_mismatch");
+    if (!cycle.calendar && m.tier_snapshot.calendar_start)
+      return hold(c, db, m, invoiceId, "calendar_review_old_invoices");
     const i = await c.billing.invoice(invoiceId, p);
     if (i.status === "paid") return false; // Reconciler applies the authoritative paid invoice.
     if (cycle.state === "paying")
@@ -751,6 +750,10 @@ export async function collectRenewal(
       !(await keeperReleaseForPeriod(db, m, edition))
     )
       return hold(c, db, m, invoiceId, "edition_not_ready_for_payment");
+    // A payment may have arrived after the notice was sent. Check again
+    // before reserving this attempt, while other workers are locked out.
+    const conflict = await paymentConflict(db, m.id, edition, invoiceId, cycle.membership_amount !== 0);
+    if (conflict) return hold(c, db, m, invoiceId, conflict);
     const coverage = await one<Coverage>(
       db,
       "SELECT * FROM grim.prepaid_periods WHERE membership_id=$1 AND financial_state='paid' AND period_start<=$2 AND period_end>=$3 ORDER BY period_start DESC LIMIT 1",

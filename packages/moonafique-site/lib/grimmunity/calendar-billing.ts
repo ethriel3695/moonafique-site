@@ -8,6 +8,7 @@ import { shippingParcel } from "./shipping-profile";
 import { monthlyEdition, acceptsPayment } from "./rolling-enrollment";
 import type { BillingCycle } from "./renewals";
 import { editionMonth } from "./presentation";
+import { paymentConflict } from "./payment-protection";
 
 type Plan = {
   membership_id: string;
@@ -124,8 +125,9 @@ export async function prepareCalendar(c: Grimmunity, shipping: ShippingGateway |
     const cap = edition.tier_allocations?.[m.tier_snapshot.id];
     if (!cap || (cap.capacity !== null && await c.occupants(db, edition, m.id, m.tier_snapshot.id) >= cap.capacity))
       return stop("edition_capacity_exceeded");
-    if (await one(db, "SELECT 1 FROM grim.entitlements WHERE membership_id=$1 AND edition_id=$2 AND allocated", [m.id, edition.id]))
-      return stop("duplicate_edition_payment");
+    const due = start >= plan.next_membership;
+    const conflict = await paymentConflict(db, m.id, edition, null, due);
+    if (conflict) return stop(conflict);
     if (await one(db, "SELECT 1 FROM grim.prepaid_periods WHERE membership_id=$1 AND financial_state='hold'", [m.id]))
       return stop("prepaid_payment_adjustment");
     await c.syncAddress(db, p, m);
@@ -147,11 +149,7 @@ export async function prepareCalendar(c: Grimmunity, shipping: ShippingGateway |
     }
     if (!rate || rate.currency !== p.currency || !Number.isSafeInteger(rate.amount) || rate.amount <= 0)
       return stop("shipping_quote_failed");
-    const due = start >= plan.next_membership;
     const end = firstOfMonth(boiseMonth(start), 1);
-    if (due && await one(db,
-      "SELECT 1 FROM grim.prepaid_periods WHERE membership_id=$1 AND financial_state='paid' AND period_start<=$2 AND period_end>=$3",
-      [m.id, start, end])) return stop("membership_already_paid");
     if (!due && !await one(db,
       "SELECT 1 FROM grim.prepaid_periods WHERE membership_id=$1 AND financial_state='paid' AND period_start<=$2 AND period_end>=$3",
       [m.id, start, end])) return stop("membership_payment_required");

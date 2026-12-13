@@ -669,6 +669,70 @@ it("includes membership again in each monthly renewal", async () => {
   expect(cycle.membership_amount).toBe(3000);
   expect(cycle.total).toBe(3695);
 });
+
+it.each([
+  ["grimm_keeper", 1],
+  ["grimm_starter", 6],
+] as const)("does not rebill December signup or postage on a shifted %s invoice", async (tier, months) => {
+  now = new Date("2026-12-02T17:00:00Z");
+  billing.firstPeriodStart = now.getTime() / 1000;
+  const m = await join(months, tier);
+  billing.markPaid("in_initial");
+  await c.reconcileInvoice("in_initial");
+  expect((await pool.query("SELECT allocated FROM grim.entitlements")).rows).toEqual([{ allocated: true }]);
+  await renewal(m, months === 1);
+  expect(billing.invoices.get("in_renewal")!.status).toBe("draft");
+  expect((await pool.query("SELECT reason FROM grim.exceptions WHERE invoice_id='in_renewal'")).rows)
+    .toEqual([{ reason: "duplicate_edition_payment" }]);
+  expect((await pool.query("SELECT 1 FROM grim.billing_cycles WHERE NOT initial")).rowCount).toBe(0);
+  expect(billing.payCalls).toBe(0);
+});
+
+it("allows December postage but blocks another membership fee for a six-month Grimm Path", async () => {
+  const m = await join(6, "grimm_starter");
+  billing.markPaid("in_initial");
+  await c.reconcileInvoice("in_initial");
+  await renewal(m, true);
+  expect((await pool.query("SELECT reason FROM grim.exceptions WHERE invoice_id='in_renewal'")).rows)
+    .toEqual([{ reason: "membership_already_paid" }]);
+  expect(billing.invoices.get("in_renewal")!.status).toBe("draft");
+  expect(billing.payCalls).toBe(0);
+  // A corrected shipping-only draft can be processed after review.
+  const cycle = await renewal(m);
+  expect(cycle.membership_amount).toBe(0);
+  await delivered(cycle);
+  now = new Date(cycle.charge_at!);
+  await collectRenewal(c, cycle.invoice_id, true);
+  expect(billing.invoices.get("in_renewal")!.amountPaid).toBe(rate.amount);
+  expect(billing.payCalls).toBe(1);
+});
+
+it("rechecks a Grimmoire payment recorded between notice and collection", async () => {
+  const m = await firstPaid(1);
+  const cycle = await renewal(m, true);
+  await delivered(cycle);
+  await pool.query(`INSERT INTO grim.entitlements
+    (invoice_id,membership_id,edition_id,amount_paid,currency,paid_at,allocated,tier_snapshot)
+    SELECT 'in_other',$1,id,3695,'usd',$2,true,$3 FROM grim.editions WHERE month='2026-12'`,
+    [m.id, now, m.tier_snapshot]);
+  now = new Date(cycle.charge_at!);
+  await collectRenewal(c, cycle.invoice_id, true);
+  expect(billing.payCalls).toBe(0);
+  expect((await pool.query("SELECT hold_reason FROM grim.billing_cycles WHERE NOT initial")).rows)
+    .toEqual([{ hold_reason: "duplicate_edition_payment" }]);
+});
+
+it("stops a membership charge if prepaid coverage was confirmed after notice", async () => {
+  const m = await firstPaid(1);
+  const cycle = await renewal(m, true);
+  await delivered(cycle);
+  await pool.query("UPDATE grim.prepaid_periods SET period_end=$1", [cycle.period_end]);
+  now = new Date(cycle.charge_at!);
+  await collectRenewal(c, cycle.invoice_id, true);
+  expect(billing.payCalls).toBe(0);
+  expect((await pool.query("SELECT hold_reason FROM grim.billing_cycles WHERE NOT initial")).rows)
+    .toEqual([{ hold_reason: "membership_already_paid" }]);
+});
 it.each([
   "address",
   "amount",
@@ -1215,6 +1279,29 @@ function calendarSignup() {
   now = new Date("2026-12-12T18:00:00Z");
 }
 const january = { firstMonth: "2027-01", extras: ["2026-11", "2026-12"] };
+
+it("holds a calendar renewal if another invoice for the same release is already being collected", async () => {
+  calendarSignup();
+  const m = await join(1, "grimm_keeper", january);
+  now = new Date("2027-01-01T12:30:00Z");
+  await runManagedMember(c, shipping, m, true);
+  expect(billing.payCalls).toBe(1);
+  now = new Date("2027-01-21T12:30:00Z");
+  await runManagedMember(c, shipping, m, true);
+  const cycle = (await pool.query<BillingCycle>("SELECT * FROM grim.billing_cycles WHERE NOT initial")).rows[0];
+  expect(cycle.membership_amount).toBe(3000);
+  await delivered(cycle);
+  await pool.query(`INSERT INTO grim.billing_cycles
+    (invoice_id,membership_id,period_start,period_end,state,address_snapshot,parcel,rate,fingerprint,total)
+    SELECT 'in_other',membership_id,period_start + interval '1 hour',period_end + interval '1 hour',
+           'paying',address_snapshot,parcel,rate,fingerprint,total
+    FROM grim.billing_cycles WHERE invoice_id=$1`, [cycle.invoice_id]);
+  now = new Date("2027-02-01T12:30:00Z");
+  await runManagedMember(c, shipping, m, true);
+  expect(billing.payCalls).toBe(1);
+  expect((await pool.query("SELECT hold_reason FROM grim.billing_cycles WHERE invoice_id=$1", [cycle.invoice_id])).rows)
+    .toEqual([{ hold_reason: "duplicate_edition_payment" }]);
+});
 
 it.each(["grimm_keeper", "grimm_starter", "aceo_prints", "aceo_originals"] as const)(
   "charges %s on the first, preserves prepaid coverage and only includes extras once", async tierId => {
