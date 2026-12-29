@@ -1,5 +1,5 @@
 export const brandDescription =
-  "We’re Jess and Reuben. Our family makes Grimms, paints tiny art cards, and gets together on Whatnot to show you what we’ve been working on.";
+  "Moonafique is our family’s art and 3D printing studio. Together we make collectible Grimms, paint tiny art cards, and share our work live on Whatnot.";
 export const whatnotUrl = "https://www.whatnot.com/user/moonafique";
 // Owner-confirmed destinations shared by the homepage and footer.
 export const socialLinks = [

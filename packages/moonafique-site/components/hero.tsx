@@ -12,14 +12,14 @@ export function Hero() {
           Welcome to Moonafique
         </p>
         <h1 className="mt-6 max-w-2xl text-[2rem] leading-[1.08] sm:text-5xl lg:text-[3.25rem] xl:text-[3.5rem]">
-          Hi, we’re Jess
+          Our whole family{" "}
           <br />
-          <span className="text-primary">and Reuben.</span>
+          <span className="text-primary">makes art together.</span>
         </h1>
         <p className="mt-7 max-w-xl text-base leading-7 sm:text-lg sm:leading-8 text-muted-foreground">
-          Jess bought Reuben a used 3D printer, and we learned how to use it together.
-          Then the kids got into it. Now our family makes Grimms with tiny pets,
-          paints art the size of a trading card, and hangs out with collectors on Whatnot.
+          One of us might sketch a Grimm, another might paint it, and someone else
+          might build a tiny world for it to live in. We also make art the size of
+          a trading card. Join us on Whatnot for a closer look.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button asChild size="lg">

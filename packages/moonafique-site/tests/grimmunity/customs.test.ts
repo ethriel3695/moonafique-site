@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, afterAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { migrate } from "../../lib/grimmunity/migrations";
-import { submitRequest, requestQueue, updateRequest } from "../../lib/customs/store";
+import { commissionSlotsOpen, submitRequest, requestQueue, updateRequest } from "../../lib/customs/store";
 import { readRequestBody } from "../../lib/customs/http";
 import { shopToday } from "../../lib/customs/model";
 
@@ -21,6 +21,27 @@ beforeEach(() => pool.query("TRUNCATE customs.requests,customs.rate_limits CASCA
 afterAll(() => pool.end());
 
 describe("custom request queue", () => {
+  it("counts only accepted work and protects the last commission slot across simultaneous acceptances", async () => {
+    const ids = await Promise.all(Array.from({ length: 16 }, (_, i) => submit(input(), `192.0.2.${i + 10}`)));
+    const update = (id: string, revision: number, status: "in_progress" | "reviewing" | "completed" | "declined") =>
+      updateRequest(pool, "sandbox", { id, revision, status, staffNotes: "" }, "staff_fixture");
+    expect(await commissionSlotsOpen(pool, "sandbox")).toBe(15);
+    await update(ids[0]!, 1, "reviewing");
+    expect(await commissionSlotsOpen(pool, "sandbox")).toBe(15);
+    await Promise.all(ids.slice(0, 14).map((id, i) => update(id!, i === 0 ? 2 : 1, "in_progress")));
+    expect(await commissionSlotsOpen(pool, "sandbox")).toBe(1);
+    const last = await Promise.allSettled(ids.slice(14).map(id => update(id!, 1, "in_progress")));
+    expect(last.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(last.find(result => result.status === "rejected")).toMatchObject({ reason: { code: "custom_capacity", status: 409 } });
+    expect(await commissionSlotsOpen(pool, "sandbox")).toBe(0);
+    expect(await commissionSlotsOpen(pool, "live")).toBe(15);
+    await update(ids[0]!, 3, "in_progress");
+    expect(await commissionSlotsOpen(pool, "sandbox")).toBe(0);
+    await update(ids[0]!, 4, "completed");
+    expect(await commissionSlotsOpen(pool, "sandbox")).toBe(1);
+    await update(ids[1]!, 2, "declined");
+    expect(await commissionSlotsOpen(pool, "sandbox")).toBe(2);
+  });
   it("accepts either contact method and preserves details without creating a membership", async () => {
     const interestBefore = (await pool.query("SELECT count(*) FROM grim.interest")).rows[0].count;
     const membersBefore = (await pool.query("SELECT count(*) FROM grim.memberships")).rows[0].count;

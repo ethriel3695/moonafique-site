@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-// import { fn } from 'storybook/test';
+import { expect } from 'storybook/test';
 
 import { Footer } from './Footer';
 
@@ -17,4 +17,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Default: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('contentinfo')).toHaveTextContent('Moonafique is our family’s art and 3D printing studio.');
+    await expect(canvas.getByRole('link', { name: 'Meet the team' })).toHaveAttribute('href', '/about');
+  },
+};

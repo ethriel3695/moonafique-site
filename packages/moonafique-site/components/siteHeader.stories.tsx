@@ -53,6 +53,7 @@ export const MobileMenu: Story = {
     const dialog = within(await screen.findByRole('dialog', { name: 'Explore Moonafique' }));
     await expect(dialog.getByRole('heading', { name: 'Explore Moonafique' })).toHaveFocus();
     await expect(dialog.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
+    await expect(dialog.getByRole('link', { name: 'Commissions' })).toHaveAttribute('href', '/customs');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(trigger).toHaveFocus());
 

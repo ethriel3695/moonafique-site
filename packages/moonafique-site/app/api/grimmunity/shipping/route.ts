@@ -33,7 +33,7 @@ const input = z.discriminatedUnion("action", [
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export async function POST(request: Request) {
-  return jsonAction(request, true, async (user) => {
+  return jsonAction(request, "shipping", async (user) => {
     const value = input.parse(await request.json());
     const c = club(),
       gateway = shippoGateway(grimMode());

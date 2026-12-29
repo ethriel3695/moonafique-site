@@ -31,6 +31,7 @@ export function customFailure(error: unknown) {
     invalid_origin: "Reload this page and try again.",
     custom_date_past: "Choose today or a future date for your request.",
     custom_rate_limited: "Too many requests. Please try again in an hour.",
+    custom_capacity: "All 15 commission slots are in use. Finish or close an accepted commission before accepting another.",
     custom_changed: "This request changed since you opened it. Reload the page before saving again. Your changes have not been saved.",
     custom_photo_limit: "Choose up to three reference photos.",
     custom_photo_type: "Use JPG, PNG, or WebP photos.",

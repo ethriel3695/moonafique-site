@@ -1277,7 +1277,7 @@ export class Grimmunity {
     });
     if (issue) throw new ClubError(issue);
   }
-  async packingCSV(actor: string, editionId: string) {
+  async packingCSV(actor: string, editionId: string, includeInvoice = true) {
     return transaction(this.pool, async (db) => {
       const p = await lockedProgram(db, this.mode);
       const candidates = (
@@ -1306,7 +1306,7 @@ export class Grimmunity {
       const rows: unknown[][] = [
         [
           "Order",
-          "Invoice",
+          ...(includeInvoice ? ["Invoice"] : []),
           "Tier",
           "Included perks",
           "Name",
@@ -1326,7 +1326,7 @@ export class Grimmunity {
         const a = f.address_snapshot!;
         rows.push([
           f.id,
-          f.invoice_id,
+          ...(includeInvoice ? [f.invoice_id] : []),
           f.tier_snapshot.name,
           f.tier_snapshot.perks.join("; "),
           a.name,

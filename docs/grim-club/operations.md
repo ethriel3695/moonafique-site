@@ -1,6 +1,31 @@
 # Monthly membership fulfillment
 
-Updated October 25, 2026. Use [the staff dashboard](https://www.moonafique.com/admin/grimmunity) with an approved Moonafique staff account. See [the current offer](collections-and-shipping.md) for contents, prices, capacities, and package profiles.
+Updated December 15, 2026. Use [the staff dashboard](https://www.moonafique.com/admin/grimmunity) with an approved Moonafique staff account. See [the current offer](collections-and-shipping.md) for contents, prices, capacities, and package profiles.
+
+## Staff access
+
+Find each person by their sign-in email under **Users** in the matching WorkOS environment. Copy the exact `user_…` ID into the appropriate comma-separated list. Keep the limited roles in local settings until the role changes are approved for deployment.
+
+| Setting | Access |
+| --- | --- |
+| `GRIM_CUSTOMS_STAFF_USER_IDS` | View the [custom request queue](/admin/customs), contact details and private reference photos. Edit notes and status. |
+| `GRIM_SHIPPING_STAFF_USER_IDS` | View eligible shipments in [Grimmunity](/admin/grimmunity), lock and unlock addresses, export a packing list without invoice IDs, get Shippo rates, **buy postage**, download labels and record dispatch. |
+| `GRIM_STAFF_USER_IDS` and `GRIM_ADDITIONAL_STAFF_USER_IDS` | Full administration, including billing, email administration, interest lists and Whatnot reports. |
+
+For both limited roles put the same ID in both limited lists. **Full access takes precedence.** Check that limited users are absent from both full lists. An unlisted account gets a 404 on restricted pages. Customer email preferences and staff notification inbox settings do not grant access. Restart the local server after changing settings. For production, update the Vercel production settings and redeploy only once the role code is ready.
+
+## Existing subscribers on anniversary billing
+
+Opening a previously draft edition makes it eligible for the next daily billing check. Acknowledging an exception only records the staff review. The worker retries the original Stripe draft, checks the payment deadline and existing payments, quotes postage and prepares the invoice. A successful retry clears the matching edition readiness exception. The packing list still requires a verified payment.
+
+For subscribers who joined before rolling enrollment, keep these controls separate.
+
+1. Keep the broad `GRIM_SEND_EMAILS` and `GRIM_MANAGED_COLLECTION` switches disabled for a limited release. Check the membership amount, shipping, tax and delivery address. During a paid six- or twelve-month term the monthly membership amount must be zero.
+2. For each authorized invoice, pair its Boise edition month with the lowercase SHA-256 hex digest of the exact Stripe invoice ID, with no trailing newline. Use the format `YYYY-MM:hash`. Put the comma-separated entries in `GRIM_EXISTING_RENEWAL_NOTICES`. Set `GRIM_EXISTING_RENEWAL_COLLECTION` to the separately approved subset, or leave it disabled. A replacement invoice or a new edition requires fresh approval. Redeploy to apply changes.
+3. The worker rechecks each invoice and sends only its current notice. If the original date cannot accommodate a full week, the worker replaces an unattempted notice. An uncertain attempt requires review. Verify delivery in **Monthly billing notices**.
+4. Collection requires an unchanged invoice, a valid edition, the scheduled date and at least 168 hours since verified delivery. Late delivery requires a fresh notice and waiting period. Do not finalize or collect the Stripe drafts manually.
+
+These controls leave rolling signups and first-of-month plans on their existing schedules. The manual **Run billing checks** button can trigger other configured mail and payment workflows.
 
 ## Prepare each month
 

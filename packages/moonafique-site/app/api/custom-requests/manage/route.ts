@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function PATCH(request: Request) {
   try {
     sameOrigin(request);
-    const user = await requireStaff();
+    const user = await requireStaff("customs");
     const result = await updateRequest(database(), grimMode(), await readRequestBody(request), user.id);
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return customFailure(error); }

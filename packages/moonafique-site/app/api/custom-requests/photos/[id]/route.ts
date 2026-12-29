@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    await requireStaff();
+    await requireStaff("customs");
     const id = z.string().uuid().parse((await context.params).id);
     const photo = await referencePhoto(database(), grimMode(), id);
     if (!photo) return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });

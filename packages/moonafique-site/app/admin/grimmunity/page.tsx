@@ -5,11 +5,12 @@ import {
   ClubShell,
   SandboxBanner,
   StaffOrders,
+  ShippingDesk,
   Status,
 } from "@/components/grimmunity/views";
 import { ClubAction, EditionForm } from "@/components/grimmunity/actions";
-import { assertStaff } from "@/lib/grimmunity/http";
-import { adminView } from "@/lib/grimmunity/queries";
+import { assertStaff, staffCan } from "@/lib/grimmunity/http";
+import { adminView, shippingView } from "@/lib/grimmunity/queries";
 import { dateLabel, money } from "@/lib/grimmunity/model";
 import { Button } from "@/components/ui/button";
 import { shippoConfigured } from "@/lib/shippo";
@@ -22,13 +23,17 @@ export default async function AdminPage({
 }) {
   const { user } = await withAuth({ ensureSignedIn: true });
   try {
-    assertStaff(user.id);
+    assertStaff(user.id, "shipping");
   } catch {
     notFound();
   }
-  let data;
+  let view: { admin: Awaited<ReturnType<typeof adminView>> }
+    | { packing: Awaited<ReturnType<typeof shippingView>> };
   try {
-    data = await adminView((await searchParams).month);
+    const { month } = await searchParams;
+    view = staffCan(user.id, "admin")
+      ? { admin: await adminView(month) }
+      : { packing: await shippingView(month) };
   } catch {
     return (
       <ClubShell>
@@ -40,6 +45,15 @@ export default async function AdminPage({
       </ClubShell>
     );
   }
+  if ("packing" in view) {
+    return (
+      <ClubShell>
+        {grimMode() === "sandbox" && <SandboxBanner />}
+        <ShippingDesk data={view.packing} customs={staffCan(user.id, "customs")} />
+      </ClubShell>
+    );
+  }
+  const data = view.admin;
   const { program, editions, edition, orders, exceptions, members } = data;
   return (
     <ClubShell>

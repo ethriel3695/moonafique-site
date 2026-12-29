@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { jsonAction } from "@/lib/grimmunity/http";
+import { assertStaff, jsonAction } from "@/lib/grimmunity/http";
 import { club } from "@/lib/grimmunity/runtime";
 import { reissueNotice } from "@/lib/grimmunity/renewals";
 import { replaceRenewal } from "@/lib/grimmunity/renewal-replacement";
@@ -63,8 +63,11 @@ const input = z.discriminatedUnion("action", [
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export async function POST(request: Request) {
-  return jsonAction(request, true, async (user) => {
+  return jsonAction(request, "shipping", async (user) => {
     const v = input.parse(await request.json());
+    // Explicitly allow only packing actions. Future actions default to full staff.
+    if (v.action !== "lock" && v.action !== "unlock" && v.action !== "ship")
+      assertStaff(user.id);
     const c = club();
     if (v.action === "replace_renewal")
       await replaceRenewal(

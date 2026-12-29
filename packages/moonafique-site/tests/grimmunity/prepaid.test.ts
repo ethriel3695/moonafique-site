@@ -1,8 +1,8 @@
 import { beforeAll, beforeEach, afterAll, afterEach, expect, it, vi } from "vitest";
-import { randomUUID, createHmac } from "node:crypto";
+import { randomUUID, createHmac, createHash } from "node:crypto";
 import { Pool } from "pg";
 import * as storage from "../../lib/grimmunity/db";
-import { accountView, adminView } from "../../lib/grimmunity/queries";
+import { accountView, adminView, shippingView } from "../../lib/grimmunity/queries";
 import { migrate } from "../../lib/grimmunity/migrations";
 import { seedSandbox } from "../../lib/grimmunity/fixtures";
 import { Grimmunity } from "../../lib/grimmunity/service";
@@ -1093,6 +1093,103 @@ it("keeps Grimm checkout open across the Boise month boundary and supports an ex
   await expect(c.materialize(reservation.id)).rejects.toThrow("enrollment_closed");
 });
 
+it.each([
+  ["grimm_keeper", 1, 3000],
+  ["grimm_starter", 6, 0],
+  ["grimm_keeper", 12, 0],
+] as const)("recovers a draft edition for an existing %s (%i months) without releasing other mail", async (tier, months, fee) => {
+  const m = await join(months, tier);
+  billing.markPaid("in_initial");
+  await c.reconcileInvoice("in_initial");
+  vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "open");
+  vi.stubEnv("GRIM_FIRST_OF_MONTH", "approved");
+  vi.stubEnv("GRIM_SEND_EMAILS", "disabled");
+  vi.stubEnv("GRIM_EXISTING_RENEWAL_NOTICES", "disabled");
+  vi.stubEnv("GRIM_TEST_EMAIL", "sink@example.invalid");
+  vi.stubEnv("RESEND_API_KEY", "re_fixture");
+  vi.stubEnv("RESEND_FROM_EMAIL", "test@example.invalid");
+  const mail = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    new Response(JSON.stringify({ id: "email_renewal" }), { status: 200 }));
+  try {
+    await pool.query(`UPDATE grim.editions SET state='draft',
+      payment_cutoff='2027-01-08',address_cutoff='2027-01-08',
+      dispatch_start='2027-01-08',dispatch_end='2027-01-15' WHERE month='2026-12'`);
+    await pool.query(`INSERT INTO grim.outbox(id,program_id,membership_id,dedupe_key,subject,body)
+      VALUES($1,'sandbox',$2,'sandbox:shipped:old','Old shipping update','Unrelated')`, [randomUUID(), m.id]);
+    await renewal(m, months === 1);
+    const getCycle = async () => (await pool.query<BillingCycle>(
+      "SELECT * FROM grim.billing_cycles WHERE invoice_id='in_renewal'")).rows[0];
+    expect(await getCycle()).toBeUndefined();
+    expect((await pool.query("SELECT reason FROM grim.exceptions WHERE resolved_at IS NULL")).rows)
+      .toEqual([{ reason: "edition_not_ready_for_payment" }]);
+    now = new Date("2026-12-16T12:30:00Z");
+    await pool.query("UPDATE grim.editions SET state='open' WHERE month='2026-12'");
+    const run = (approved = false) => runManagedMember(c, shipping, m, approved);
+    await run();
+    const original = await getCycle();
+    expect(original).toMatchObject({ state: "noticed", membership_amount: fee, shipping_amount: 695, total: fee + 695 });
+    expect((await pool.query("SELECT 1 FROM grim.exceptions WHERE resolved_at IS NULL")).rowCount).toBe(0);
+    await drainOutbox(pool, "sandbox", true, { scope: "rolling" });
+    expect(mail).not.toHaveBeenCalled();
+    expect(billing.payCalls).toBe(0);
+
+    // Approval comes too late for the queued date. Only the revised notice can leave.
+    now = new Date("2026-12-19T12:30:00Z");
+    const hash = createHash("sha256").update("in_renewal").digest("hex");
+    vi.stubEnv("GRIM_EXISTING_RENEWAL_NOTICES", "2027-01:" + hash);
+    await run();
+    expect(mail).not.toHaveBeenCalled();
+    vi.stubEnv("GRIM_EXISTING_RENEWAL_NOTICES", "2026-12:" + hash);
+    await run();
+    await run();
+    const current = await getCycle();
+    expect(current.notice_id).not.toBe(original.notice_id);
+    expect(current.charge_at).toEqual(new Date("2026-12-27T12:00:00Z"));
+    expect(mail).toHaveBeenCalledTimes(1);
+    const message = JSON.parse(String(mail.mock.calls[0][1]?.body));
+    expect(message.text).toContain("Dec 27, 2026");
+    expect(message.text).toContain(fee ? "Membership: $30.00" : "Membership: $0.00 (already prepaid)");
+    expect((await pool.query("SELECT state FROM grim.outbox WHERE dedupe_key='sandbox:shipped:old'")).rows[0].state).toBe("pending");
+    expect((await pool.query("SELECT id FROM grim.outbox WHERE state='sent'")).rows).toEqual([{ id: current.notice_id }]);
+    vi.stubEnv("GRIM_EXISTING_RENEWAL_COLLECTION", "2026-12:" + hash);
+    await run();
+    expect(billing.payCalls).toBe(0);
+    const at = current.charge_at!.getTime();
+    await delivered(current, new Date(at - 7 * 86400000));
+    now = new Date(at - 1);
+    await run();
+    expect(billing.payCalls).toBe(0);
+    now = new Date(at);
+    for (const grant of ["disabled", "2027-01:" + hash, "2026-12:" + "0".repeat(64)]) {
+      vi.stubEnv("GRIM_EXISTING_RENEWAL_COLLECTION", grant);
+      await run();
+      expect(billing.payCalls).toBe(0);
+    }
+    vi.stubEnv("GRIM_EXISTING_RENEWAL_COLLECTION", "2026-12:" + hash);
+    await run();
+    await run();
+    expect(billing.payCalls).toBe(1);
+    expect(billing.invoices.get("in_renewal")!.amountPaid).toBe(fee + 695);
+    expect((await pool.query("SELECT coverage_invoice_id FROM grim.entitlements WHERE invoice_id='in_renewal'")).rows)
+      .toEqual([{ coverage_invoice_id: fee ? "in_renewal" : "in_initial" }]);
+    expect((await pool.query("SELECT 1 FROM grim.fulfillments WHERE invoice_id='in_renewal'")).rowCount).toBe(1);
+  } finally {
+    mail.mockRestore();
+  }
+});
+
+it("holds an existing renewal when a stale notice might already have been sent", async () => {
+  const m = await firstPaid(6);
+  const cycle = await renewal(m);
+  await pool.query("UPDATE grim.outbox SET first_attempt_at=$2 WHERE id=$1", [cycle.notice_id, now]);
+  vi.stubEnv("GRIM_EXISTING_RENEWAL_NOTICES", "approved");
+  now = new Date("2026-12-04T18:00:00Z");
+  await runManagedMember(c, shipping, m, true);
+  expect((await pool.query("SELECT state,hold_reason FROM grim.billing_cycles WHERE invoice_id=$1", [cycle.invoice_id])).rows[0])
+    .toEqual({ state: "hold", hold_reason: "renewal_notice_delivery_uncertain" });
+  expect(billing.payCalls).toBe(0);
+});
+
 it.each([true, false])("scopes new renewal notices and collection to rolling signups (rolling=%s)", async (isNew) => {
   if (isNew) vi.stubEnv("GRIM_ROLLING_MEMBERSHIPS", "open");
   const member = await firstPaid(6);
@@ -1232,11 +1329,21 @@ it("ships past Grimmoire releases in order without moving billing, shipping, or 
     const batch = await adminView("2027-01");
     expect(batch.orders[0].title).toContain("2026-11");
     expect(batch.orders[0].edition_id).toBe(batch.edition?.id);
+    const shipping = await shippingView("2027-01");
+    expect(shipping.orders).toHaveLength(1);
+    expect(shipping.orders[0].title).toBe(batch.orders[0].title);
+    expect(JSON.stringify(shipping)).not.toMatch(/invoice_id|amount_paid|billing|price_id|membership_id|email|customer_id|financial_state/);
+    await pool.query("UPDATE grim.fulfillments SET state='hold' WHERE id=$1", [first.id]);
+    expect((await shippingView("2027-01")).orders).toHaveLength(0);
+    await pool.query("UPDATE grim.fulfillments SET state='paid' WHERE id=$1", [first.id]);
   } finally {
     connection.mockRestore();
   }
   await c.lockOrder("staff", first.id);
   expect(await c.packingCSV("staff", first.edition_id)).toContain("2026-11");
+  const packingList = await c.packingCSV("user_pack", first.edition_id, false);
+  expect(packingList).toContain("2026-11");
+  expect(packingList).not.toMatch(/Invoice|in_initial/);
   expect((await pool.query("SELECT body FROM grim.staff_signup_notices")).rows[0].body).toContain("November 2026");
   for (let n = 1; n <= 3; n++) {
     now = new Date(Date.UTC(2027, n, 2, 18));

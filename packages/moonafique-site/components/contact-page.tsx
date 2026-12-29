@@ -35,7 +35,7 @@ export function ContactPageView({
             href="/customs"
             className="mt-4 inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
           >
-            Request a custom creation
+            Commissions
           </Link>
         </div>
       </div>

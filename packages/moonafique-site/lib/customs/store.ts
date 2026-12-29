@@ -1,9 +1,9 @@
 import { preparePhoto, validatePhotoFiles } from "./photos";
 import { createHmac } from "node:crypto";
 import type { Pool } from "pg";
-import { one, transaction } from "../grimmunity/db";
+import { one, transaction, type DB } from "../grimmunity/db";
 import { ClubError, type Mode } from "../grimmunity/model";
-import { acknowledgementVersion, requestInput, shopToday, staffUpdateInput, type CustomRequest } from "./model";
+import { acknowledgementVersion, commissionLimit, requestInput, shopToday, staffUpdateInput, type CustomRequest, type RequestStatus } from "./model";
 import { customRequestMessage } from "../../emails/custom-request-email";
 import { appOrigin } from "../grimmunity/stripe-gateway";
 
@@ -66,12 +66,33 @@ export async function requestQueue(pool: Pool, mode: Mode, filter: QueueFilter =
   return { rows, total: Number(total?.count ?? 0), page: currentPage };
 }
 
+export async function commissionSlotsOpen(db: DB, mode: Mode) {
+  const row = await one<{ count: string }>(db,
+    "SELECT count(*) FROM customs.requests WHERE mode=$1 AND status='in_progress'", [mode]);
+  if (!row) throw new ClubError("custom_unavailable", 503);
+  return Math.max(0, commissionLimit - Number(row.count));
+}
+
 export async function updateRequest(pool: Pool, mode: Mode, input: unknown, staffId: string) {
   const data = staffUpdateInput.parse(input);
-  const saved = await one<{ id: string }>(pool,
-    `UPDATE customs.requests SET status=$1,staff_notes=$2,revision=revision+1,updated_at=now(),updated_by=$3
-     WHERE id=$4 AND mode=$5 AND revision=$6 RETURNING id`,
-    [data.status, data.staffNotes, staffId, data.id, mode, data.revision]);
-  if (!saved) throw new ClubError("custom_changed", 409);
-  return { ok: true };
+  const update = async (db: DB) => {
+    const saved = await one<{ id: string }>(db,
+      `UPDATE customs.requests SET status=$1,staff_notes=$2,revision=revision+1,updated_at=now(),updated_by=$3
+       WHERE id=$4 AND mode=$5 AND revision=$6 RETURNING id`,
+      [data.status, data.staffNotes, staffId, data.id, mode, data.revision]);
+    if (!saved) throw new ClubError("custom_changed", 409);
+    return { ok: true };
+  };
+  if (data.status !== "in_progress") return update(pool);
+  return transaction(pool, async (db) => {
+    // Serialize new acceptances for this queue so the last slot can't be used twice.
+    await db.query("SELECT pg_advisory_xact_lock(782318, $1::integer)", [mode === "live" ? 1 : 2]);
+    const current = await one<{ status: RequestStatus }>(db,
+      "SELECT status FROM customs.requests WHERE id=$1 AND mode=$2 AND revision=$3 FOR UPDATE",
+      [data.id, mode, data.revision]);
+    if (!current) throw new ClubError("custom_changed", 409);
+    if (current.status !== "in_progress" && (await commissionSlotsOpen(db, mode)) === 0)
+      throw new ClubError("custom_capacity", 409);
+    return update(db);
+  });
 }

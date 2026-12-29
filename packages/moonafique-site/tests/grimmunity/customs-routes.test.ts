@@ -29,6 +29,22 @@ describe("custom request authorization", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(state.after).toHaveBeenCalledTimes(1);
   });
+  it("limits custom request notes and photos to customs staff while keeping email administration private", async () => {
+    vi.stubEnv("GRIM_CUSTOMS_STAFF_USER_IDS", "user_art");
+    vi.stubEnv("GRIM_SHIPPING_STAFF_USER_IDS", "user_shipping");
+    const context = { params: Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" }) };
+    state.photo.mockResolvedValue({ data: Buffer.from("test") });
+    for (const id of ["user_shipping", "user_art"]) {
+      state.user = { id, email: "staff@example.invalid" };
+      const expected = id === "user_art" ? 200 : 403;
+      expect((await PATCH(request("PATCH"))).status).toBe(expected);
+      expect((await photoGET(new Request("https://example.invalid"), context)).status).toBe(expected);
+      expect((await retry(request())).status).toBe(403);
+    }
+    expect(state.deliver).not.toHaveBeenCalled();
+    expect(state.update).toHaveBeenCalledTimes(1);
+    expect(state.photo).toHaveBeenCalledTimes(1);
+  });
   it("requires staff auth for queue changes", async () => {
     expect((await PATCH(request("PATCH"))).status).toBe(401);
     expect((await retry(request())).status).toBe(401);

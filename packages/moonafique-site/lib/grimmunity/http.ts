@@ -9,18 +9,23 @@ export async function requireMember() {
   if (!user) throw new ClubError("sign_in_required", 401);
   return { id: user.id, email: user.email, emailVerified: user.emailVerified };
 }
-export function assertStaff(id: string) {
-  // Additions can be managed without replacing an existing sensitive Vercel
-  // allowlist whose value cannot be retrieved after creation.
-  const allowed = [process.env.GRIM_STAFF_USER_IDS, process.env.GRIM_ADDITIONAL_STAFF_USER_IDS].filter(Boolean).join(",")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (!allowed.includes(id)) throw new ClubError("staff_only", 403);
+type StaffPermission = "admin" | "customs" | "shipping";
+
+// Every unqualified staff check (including Whatnot and billing) stays admin-only.
+export function staffCan(id: string, permission: StaffPermission) {
+  const listed = (ids?: string) => !!id && !!ids?.split(",").some(value => value.trim() === id);
+  return listed(process.env.GRIM_STAFF_USER_IDS) ||
+    listed(process.env.GRIM_ADDITIONAL_STAFF_USER_IDS) ||
+    (permission === "customs" && listed(process.env.GRIM_CUSTOMS_STAFF_USER_IDS)) ||
+    (permission === "shipping" && listed(process.env.GRIM_SHIPPING_STAFF_USER_IDS));
 }
-export async function requireStaff() {
+
+export function assertStaff(id: string, permission: StaffPermission = "admin") {
+  if (!staffCan(id, permission)) throw new ClubError("staff_only", 403);
+}
+export async function requireStaff(permission: StaffPermission = "admin") {
   const user = await requireMember();
-  assertStaff(user.id);
+  assertStaff(user.id, permission);
   return user;
 }
 export function sameOrigin(request: Request) {
@@ -118,12 +123,12 @@ export function failure(error: unknown) {
 }
 export async function jsonAction(
   request: Request,
-  staff: boolean,
+  staff: boolean | "shipping",
   work: (user: { id: string; email: string; emailVerified: boolean }) => Promise<unknown>,
 ) {
   try {
     sameOrigin(request);
-    const user = await (staff ? requireStaff() : requireMember());
+    const user = await (staff ? requireStaff(staff === true ? "admin" : staff) : requireMember());
     return NextResponse.json(await work(user), {
       headers: { "Cache-Control": "no-store" },
     });

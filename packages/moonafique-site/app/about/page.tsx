@@ -4,16 +4,16 @@ import { Button } from "@/components/ui/button";
 import { TeamSpotlight } from "@/components/about/team-spotlight";
 
 export const metadata = {
-  title: "Meet the Moonafique team",
-  description: "Meet Jess, Reuben, Megan, Keyara, Eliza, Ethan, Sophia, Alex, and Ruby, the people behind Moonafique. Explore our growing project galleries.",
+  title: "Meet the family behind Moonafique",
+  description: "Meet Jess, Reuben, Megan, Keyara, Eliza, Ethan, Sophia, Alex, and Ruby. See how our family makes Grimms, miniature worlds, and original art cards together.",
 };
 export default function AboutPage() {
   return <div className="mx-auto max-w-screen-xl px-5 py-12 sm:px-8 sm:py-16">
     <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Meet the Moonafique team</p>
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Meet the family behind Moonafique</p>
         <h1 className="mt-5 text-4xl leading-tight sm:text-6xl">A little imagination.<br />A whole lot of us.</h1>
-        <p className="mt-6 text-lg leading-8 text-muted-foreground">We’re Jess and Reuben. A used 3D printer got us started, and these days you’ll find our kids and extended family painting Grimms and making art cards with us.</p>
+        <p className="mt-6 text-lg leading-8 text-muted-foreground">Our family started with one used 3D printer. These days, some of us design, print, and paint Grimms. Others work in charcoal or take photographs for our tiny art cards. We all have a hand in Moonafique.</p>
         <p className="mt-4 text-lg leading-8 text-muted-foreground">Each of us picked what we wanted to share here. Choose a name below to meet the person behind the work.</p>
         <div className="mt-7 flex flex-wrap gap-3">
           <Button asChild><a href="#team">Meet the team</a></Button>

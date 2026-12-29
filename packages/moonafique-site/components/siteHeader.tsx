@@ -170,7 +170,7 @@ function Sidebar({ searchScope }: { searchScope: string }) {
               href="/customs"
               className="rounded-xl px-3 py-3 font-semibold text-primary hover:bg-secondary"
             >
-              Request a custom creation
+              Commissions
             </Link>
           </SheetClose>
           <SheetClose asChild>

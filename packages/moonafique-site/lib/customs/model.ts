@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+export const commissionLimit = 15;
+
 export const statusLabels = {
   new: "New",
   reviewing: "Reviewing",
-  in_progress: "In progress",
+  in_progress: "Accepted / in progress",
   completed: "Completed",
   declined: "Declined",
 } as const;

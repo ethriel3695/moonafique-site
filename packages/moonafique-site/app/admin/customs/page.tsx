@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { notFound } from "next/navigation";
-import { assertStaff } from "@/lib/grimmunity/http";
+import { assertStaff, staffCan } from "@/lib/grimmunity/http";
 import { database } from "@/lib/grimmunity/db";
 import { grimMode } from "@/lib/grimmunity/runtime";
 import { requestQueue, type QueueFilter } from "@/lib/customs/store";
@@ -16,7 +16,7 @@ const received = (at: Date) => at.toLocaleString("en-US", { timeZone: "America/B
 
 export default async function CustomQueuePage({ searchParams }: { searchParams: Promise<{ filter?: string; page?: string }> }) {
   const { user } = await withAuth({ ensureSignedIn: true });
-  try { assertStaff(user.id); } catch { notFound(); }
+  try { assertStaff(user.id, "customs"); } catch { notFound(); }
   const params = await searchParams;
   const filter: QueueFilter = params.filter === "closed" || params.filter === "all" ? params.filter : "open";
   const mode = grimMode();
@@ -26,7 +26,7 @@ export default async function CustomQueuePage({ searchParams }: { searchParams: 
   const today = shopToday();
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
-      <nav aria-label="Staff tools" className="mb-8 flex flex-wrap gap-5 text-sm font-semibold"><Link className="underline" href="/admin/grimmunity">Grimmunity fulfillment</Link><Link className="underline" href="/admin/whatnot">Whatnot business</Link><Link className="underline" href="/customs">Open customer form</Link></nav>
+      <nav aria-label="Staff tools" className="mb-8 flex flex-wrap gap-5 text-sm font-semibold">{staffCan(user.id, "shipping") && <Link className="underline" href="/admin/grimmunity">Grimmunity fulfillment</Link>}{staffCan(user.id, "admin") && <Link className="underline" href="/admin/whatnot">Whatnot business</Link>}<Link className="underline" href="/customs">Open customer form</Link></nav>
       {mode === "sandbox" && <p role="note" className="mb-6 rounded-xl bg-amber-100 p-4 text-sm text-amber-950">Test queue. Separate from real customer requests.</p>}
       <p className="mb-3 text-xs font-bold uppercase tracking-widest text-primary">Moonafique staff</p>
       <h1 className="font-display text-4xl sm:text-5xl">Custom request queue</h1>
@@ -36,7 +36,7 @@ export default async function CustomQueuePage({ searchParams }: { searchParams: 
         {([['open', 'Open'], ['closed', 'Completed / declined'], ['all', 'All']] as const).map(([value, label]) => <Link key={value} href={`/admin/customs?filter=${value}`} aria-current={value === filter ? "page" : undefined} className={`rounded-full border px-4 py-2 text-sm font-semibold ${value === filter ? "bg-primary text-primary-foreground" : "bg-white"}`}>{label}</Link>)}
       </nav>
       <p className="mb-5 text-sm font-semibold">{data.total} {filter === "all" ? "total" : filter} request{data.total === 1 ? "" : "s"}</p>
-      <RetryCustomEmails />
+      {staffCan(user.id, "admin") && <RetryCustomEmails />}
       {!data.rows.length && <p className="rounded-2xl border border-dashed p-8 text-muted-foreground">No requests on this page. New submissions from the custom form will appear in the open queue.</p>}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         {data.rows.map((request) => <article key={request.id} className="min-w-0 rounded-2xl border bg-white p-6 shadow-sm">

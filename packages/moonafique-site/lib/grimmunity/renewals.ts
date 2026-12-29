@@ -1,5 +1,6 @@
 import { calendarProblem, cancelCalendar, prepareCalendar } from "./calendar-billing";
 import { onChargeDay } from "./calendar";
+import { approvedRenewal, drainOutbox } from "./outbox";
 import { paymentConflict } from "./payment-protection";
 import { keeperReleaseForPeriod } from "./keeper-releases";
 import { tierClub } from "./tiers";
@@ -473,6 +474,13 @@ async function queueNotice(
     return hold(c, db, m, cycle.invoice_id, "edition_not_ready_for_payment");
   const conflict = await paymentConflict(db, m.id, edition, cycle.invoice_id, cycle.membership_amount !== 0);
   if (conflict) return hold(c, db, m, cycle.invoice_id, conflict);
+  // Clear only this invoice's readiness exception after the edition passes
+  // all checks. Preserve any staff acknowledgment and unrelated holds.
+  await db.query(
+    `UPDATE grim.exceptions SET resolved_at=$2,resolution='Edition ready for renewal'
+     WHERE dedupe_key=$1 AND resolved_at IS NULL AND reason='edition_not_ready_for_payment'`,
+    [`${p.id}:renewal:${cycle.invoice_id}`, c.now()],
+  );
   const message = randomUUID(),
     version = cycle.notice_version + 1;
   await db.query(
@@ -490,6 +498,7 @@ async function queueNotice(
     "UPDATE grim.billing_cycles SET state='noticed',notice_id=$2,notice_version=$3,charge_at=$4,hold_reason=NULL WHERE invoice_id=$1",
     [cycle.invoice_id, message, version, at],
   );
+  return message;
 }
 
 export async function prepareRenewal(
@@ -789,16 +798,34 @@ export async function collectRenewal(
     // require a delivered seven-day notice, including postage-only months.
     if (!cycle.initial) {
       const notice = await one<{
+        state: string;
+        first_attempt_at: Date | null;
         delivered_at: Date | null;
         delivery_failed_at: Date | null;
       }>(
         db,
-        "SELECT delivered_at,delivery_failed_at FROM grim.outbox WHERE id=$1 AND state='sent'",
-        [cycle.notice_id],
+        `SELECT state,first_attempt_at,delivered_at,delivery_failed_at FROM grim.outbox
+         WHERE id=$1 AND membership_id=$2 AND program_id=$3 FOR UPDATE`,
+        [cycle.notice_id, m.id, p.id],
       );
       if (notice?.delivery_failed_at)
         return hold(c, db, m, invoiceId, "renewal_notice_delivery_failed");
-      if (!notice?.delivered_at) {
+      const existing = !cycle.calendar && !m.tier_snapshot.rolling_signup_at;
+      const notices = process.env.GRIM_EXISTING_RENEWAL_NOTICES;
+      if (existing && notice?.state === "pending" && cycle.notice_id &&
+          (notices === "approved" || approvedRenewal(notices, invoiceId, cycle.period_start))) {
+        // Approval can arrive days after preparation. Replace an unsent notice
+        // if its promised payment date no longer allows a full seven days.
+        if (!cycle.charge_at || cycle.charge_at.getTime() <= c.now().getTime() + 7 * DAY) {
+          if (notice.first_attempt_at)
+            return hold(c, db, m, invoiceId, "renewal_notice_delivery_uncertain");
+          await db.query("UPDATE grim.outbox SET state='review' WHERE id=$1", [cycle.notice_id]);
+          const fresh = await queueNotice(c, db, p, m, cycle);
+          return fresh ? { noticeId: fresh } : false;
+        }
+        return { noticeId: cycle.notice_id };
+      }
+      if (notice?.state !== "sent" || !notice.delivered_at) {
         if (cycle.calendar) return hold(c, db, m, invoiceId, "calendar_notice_missing");
         return false;
       }
@@ -812,7 +839,7 @@ export async function collectRenewal(
         return false;
       }
       if (
-        !approved ||
+        !(approved || (existing && approvedRenewal(process.env.GRIM_EXISTING_RENEWAL_COLLECTION, invoiceId, cycle.period_start))) ||
         c.now() < cycle.charge_at ||
         c.now().getTime() < notice.delivered_at.getTime() + 7 * DAY
       )
@@ -829,6 +856,7 @@ export async function collectRenewal(
     return cycle.notice_version;
   });
   if (!ready) return;
+  if (typeof ready === "object") return ready;
   // The payment intent is durable before external I/O; ambiguous attempts never
   // automatically retry. Invoice reconciliation can still confirm a success.
   try {
@@ -1060,7 +1088,9 @@ export async function runManagedMember(
     await c.reconcileInvoice(invoiceId);
     const enrolledAt = m.tier_snapshot.rolling_signup_at;
     const rollingCycle = rollingMembershipsConfigured(tierClub(m.tier_snapshot)) && !!enrolledAt && cycle.period_start.getTime() >= Date.parse(enrolledAt);
-    await collectRenewal(c, invoiceId, approved || rollingCycle);
+    const pendingNotice = await collectRenewal(c, invoiceId, approved || rollingCycle);
+    if (pendingNotice && Date.now() < deadline)
+      await drainOutbox(c.pool, c.mode, true, { scope: "existing", noticeId: pendingNotice.noticeId });
     await c.reconcileInvoice(invoiceId);
   }
 }

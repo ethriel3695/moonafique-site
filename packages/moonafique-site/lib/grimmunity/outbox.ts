@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { boiseMonth } from "./calendar";
 import { clubIds } from "./tiers";
 import { rollingMembershipsConfigured } from "./rolling-enrollment";
 import { Resend } from "resend";
@@ -32,6 +34,13 @@ export function automaticMailScope(): "all" | "purchases" | "rolling" | null {
   return purchaseReceiptCutoff() ? "purchases" : null;
 }
 
+// Each grant is bound to both the Boise edition month and the original Stripe
+// invoice. Replacement invoices and subsequent renewals need their own approval.
+export function approvedRenewal(setting: string | undefined, invoice: string, period: Date) {
+  const hash = createHash("sha256").update(invoice).digest("hex");
+  return (setting ?? "").split(",").some(entry => entry.trim() === `${boiseMonth(period)}:${hash}`);
+}
+
 type Message = {
   id: string;
   email: string;
@@ -44,11 +53,10 @@ export async function drainOutbox(
   pool: Pool,
   mode: Mode,
   send = false,
-  options: {
-    limit?: number;
-    deadline?: number;
-    scope?: "all" | "purchases" | "rolling";
-  } = {},
+  options: { limit?: number; deadline?: number } & (
+    | { scope?: "all" | "purchases" | "rolling" }
+    | { scope: "existing"; noticeId: string }
+  ) = {},
 ) {
   if (!send)
     return (
@@ -59,12 +67,15 @@ export async function drainOutbox(
     ).rows;
   const sink = process.env.GRIM_TEST_EMAIL;
   if (mode === "sandbox" && !sink) throw new ClubError("test_email_required");
+  // Only the renewal worker can supply a specific, freshly checked notice.
+  // Never open the general backlog (including dispatch emails) for this path.
+  const existing = options.scope === "existing";
   const scoped = options.scope === "purchases" || options.scope === "rolling";
   const rollingClubs = options.scope === "rolling" ? clubIds.filter(rollingMembershipsConfigured) : [];
   const cutoff = purchaseReceiptCutoff();
   if (scoped && !cutoff && !rollingClubs.length) throw new ClubError("email_disabled");
   if (
-    !scoped &&
+    !existing && !scoped &&
     mode === "live" &&
     process.env.GRIM_SEND_EMAILS !== "approved"
   )
@@ -72,7 +83,19 @@ export async function drainOutbox(
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL)
     throw new ClubError("email_not_configured");
   const resend = new Resend(process.env.RESEND_API_KEY);
-  const pending = (
+  const pending = existing ? (
+    await pool.query<{ id: string; invoice_id: string; period_start: Date }>(
+      `SELECT o.id,b.invoice_id,b.period_start FROM grim.outbox o
+       JOIN grim.billing_cycles b ON b.notice_id=o.id AND b.membership_id=o.membership_id
+       JOIN grim.memberships m ON m.id=b.membership_id AND m.program_id=o.program_id
+       WHERE o.program_id=$1 AND o.id=$2 AND o.state='pending'
+         AND b.state='noticed' AND NOT b.initial AND NOT b.calendar
+         AND m.subscription_id IS NOT NULL AND m.tier_snapshot ? 'billing'
+         AND NOT (m.tier_snapshot ?| ARRAY['calendar_start','rolling_signup_at'])`,
+      [mode, options.noticeId],
+    )
+  ).rows.filter(row => process.env.GRIM_EXISTING_RENEWAL_NOTICES === "approved" ||
+    approvedRenewal(process.env.GRIM_EXISTING_RENEWAL_NOTICES, row.invoice_id, row.period_start)) : (
     await pool.query<{ id: string }>(
       `SELECT o.id FROM grim.outbox o
        WHERE o.program_id=$1 AND o.state='pending'

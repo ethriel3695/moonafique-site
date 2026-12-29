@@ -24,7 +24,11 @@ async function fill({ canvas, userEvent }: Parameters<NonNullable<Story["play"]>
     "Could you tell me more about the painted finish?",
   );
 }
-export const Default: Story = {};
+export const Default: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: "Commissions" })).toHaveAttribute("href", "/customs");
+  },
+};
 export const Sent: Story = {
   play: async (context) => {
     const { args, canvas, userEvent } = context;

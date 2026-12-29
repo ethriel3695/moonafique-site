@@ -27,7 +27,7 @@ import {
 } from "@/lib/grimmunity/tiers";
 import { collectionPages } from "@/lib/grimmunity/collections";
 import { launchPlan } from "@/lib/grimmunity/launch-plan";
-import type { AccountView, OrderView } from "@/lib/grimmunity/queries";
+import type { AccountView, OrderView, PackingOrder } from "@/lib/grimmunity/queries";
 import { ClubAction, ExistingMembershipNotice, JoinForm } from "./actions";
 import { InterestForm } from "./interest-form";
 import { GrimDesignShowcase } from "./design-showcase";
@@ -787,11 +787,41 @@ function SingleAccountContent({
     </>
   );
 }
+export function ShippingDesk({
+  data, customs, fixture = false,
+}: {
+  data: Awaited<ReturnType<typeof import("@/lib/grimmunity/queries").shippingView>>;
+  customs: boolean;
+  fixture?: boolean;
+}) {
+  const { edition, editions, orders } = data;
+  return (
+    <>
+      <p className="mb-3 text-sm font-bold uppercase tracking-widest text-primary">Moonafique staff</p>
+      <h1 className="text-4xl sm:text-5xl">Packing and shipping</h1>
+      {customs && <Link className="mt-4 inline-block text-sm font-bold underline" href="/admin/customs">Open custom request queue</Link>}
+      <p className="mt-4 max-w-3xl leading-7">Lock each address before packing. Check the parcel weight and postage cost before buying a label. Mark a parcel dispatched once it ships.</p>
+      <form className="my-7 flex flex-wrap items-end gap-3">
+        <label className="text-sm font-bold">Edition
+          <select name="month" defaultValue={edition?.month} className="mt-2 block rounded-xl border bg-card p-3">
+            {editions.map(e => <option key={e.id} value={e.month}>{e.month} · {e.title}</option>)}
+          </select>
+        </label>
+        <Button variant="outline" type="submit" disabled={fixture || !edition}>Show edition</Button>
+        {edition && !fixture && <Button asChild variant="outline">
+          <a href={`/api/grimmunity/packing?edition=${edition.id}`}>Export ready packing list</a>
+        </Button>}
+      </form>
+      <StaffOrders orders={orders} fixture={fixture} />
+    </>
+  );
+}
+
 export function StaffOrders({
   orders,
   fixture = false,
 }: {
-  orders: OrderView[];
+  orders: (OrderView | PackingOrder)[];
   fixture?: boolean;
 }) {
   return (
@@ -808,8 +838,8 @@ export function StaffOrders({
           className="grid gap-5 rounded-3xl border bg-card p-6 lg:grid-cols-[1fr_1fr_1fr]"
         >
           <div>
-            <Status>{orderStatus(o)}</Status>
-            <p className="mt-3 text-sm font-bold">{publicTierCopy(o.tier_snapshot).name}</p>
+            <Status>{"invoice_id" in o ? orderStatus(o) : o.state === "ready" ? "ready to pack" : o.state}</Status>
+            <p className="mt-3 text-sm font-bold">{"invoice_id" in o ? publicTierCopy(o.tier_snapshot).name : o.tier_snapshot.name}</p>
             {!!o.tier_snapshot.keeper_extras?.length && (
               <p className="my-3 font-bold">One-time Grimms in this box · {o.tier_snapshot.keeper_extras.map(editionMonth).join(", ")}</p>
             )}
@@ -827,16 +857,11 @@ export function StaffOrders({
                 {o.preferences.avoided_colors.join(", ") || "None listed"}
               </p>
             )}
-            <h3 className="mt-4 break-all font-sans text-base font-bold">
-              {o.email}
-            </h3>
-            <p className="mt-2 break-all text-xs text-muted-foreground">
-              Invoice {o.invoice_id}
-            </p>
-            <p className="mt-2 text-sm">
-              {money({ amount: o.amount_paid, currency: o.currency })} paid ·{" "}
-              {o.title}
-            </p>
+            {"invoice_id" in o ? <>
+              <h3 className="mt-4 break-all font-sans text-base font-bold">{o.email}</h3>
+              <p className="mt-2 break-all text-xs text-muted-foreground">Invoice {o.invoice_id}</p>
+              <p className="mt-2 text-sm">{money({ amount: o.amount_paid, currency: o.currency })} paid · {o.title}</p>
+            </> : <p className="mt-2 text-sm">{o.title}</p>}
           </div>
           <div>
             <p className="mb-2 text-sm font-bold">

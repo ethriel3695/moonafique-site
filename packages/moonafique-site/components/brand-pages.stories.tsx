@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect } from "storybook/test";
+import { teamMembers } from "@/lib/team";
 import AboutPage from "@/app/about/page";
 import { SiteHeader } from "./siteHeader";
 import { Footer } from "./Footer";
@@ -98,7 +100,19 @@ type Story = StoryObj<typeof meta>;
 export const Memberships: Story = { args: { page: "memberships" } };
 export const Grimmunity: Story = { args: { page: "grimm" } };
 export const ACEOs: Story = { name: "ACEOs", args: { page: "aceo" } };
-export const About: Story = { args: { page: "about" } };
+export const About: Story = {
+  args: { page: "about" },
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByText("Meet the family behind Moonafique")).toBeVisible();
+    const team = canvas.getByRole("navigation", { name: "Meet the Moonafique team" });
+    const links = canvas.getAllByRole("link").filter(link => team.contains(link));
+    await expect(links.map(link => link.getAttribute("href"))).toEqual(
+      teamMembers.map(({ slug }) => `#team-${slug}`),
+    );
+    await userEvent.click(canvas.getByText("Ruby", { selector: "summary span" }));
+    await expect(canvas.getByRole("heading", { name: "Ruby’s project gallery" })).toBeVisible();
+  },
+};
 export const GrimmunityMobile: Story = {
   args: { page: "grimm" },
   globals: { viewport: { value: "mobile", isRotated: false } },

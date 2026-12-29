@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   user: null as null | { id: string; email: string; emailVerified?: boolean },
   checkout: vi.fn(),
@@ -30,6 +30,11 @@ vi.mock("@/lib/stripe", () => ({
 vi.mock("@/lib/grimmunity/provider-request-guard", () => ({ guardProviderRequest: state.guard }));
 import { POST as checkout } from "@/app/api/grimmunity/checkout/route";
 import { POST as portal } from "@/app/api/grimmunity/portal/route";
+import { POST as runWorker } from "@/app/api/grimmunity/worker/route";
+import { GET as interestExport } from "@/app/api/grimmunity/interest/export/route";
+import { GET as reports } from "@/app/admin/whatnot/export/route";
+import { GET as costs } from "@/app/admin/whatnot/costs/data/route";
+import { staffCan } from "@/lib/grimmunity/http";
 import { POST as admin } from "@/app/api/grimmunity/admin/route";
 import { POST as editions } from "@/app/api/grimmunity/editions/route";
 import { GET as packing } from "@/app/api/grimmunity/packing/route";
@@ -56,7 +61,43 @@ beforeEach(() => {
   process.env.GRIM_STAFF_USER_IDS = "user_staff";
   process.env.RESEND_API_KEY = "re_fixture";
 });
+afterEach(() => vi.unstubAllEnvs());
 describe("route authorization and ordinary storefront regression", () => {
+  it("checks full and limited WorkOS IDs independently, including whitespace and exact matches", () => {
+    vi.stubEnv("GRIM_ADDITIONAL_STAFF_USER_IDS", "user_other");
+    vi.stubEnv("GRIM_SHIPPING_STAFF_USER_IDS", "user_pack, user_both ");
+    vi.stubEnv("GRIM_CUSTOMS_STAFF_USER_IDS", " user_both, user_art");
+    const permissions = (id: string) => (["admin", "shipping", "customs"] as const).map(scope => staffCan(id, scope));
+    expect(permissions("user_other")).toEqual([true, true, true]);
+    expect(permissions("user_staff")).toEqual([true, true, true]);
+    expect(permissions("user_pack")).toEqual([false, true, false]);
+    expect(permissions("user_art")).toEqual([false, false, true]);
+    expect(permissions("user_both")).toEqual([false, true, true]);
+    expect(permissions("user_pa")).toEqual([false, false, false]);
+    expect(permissions("")).toEqual([false, false, false]);
+  });
+  it.each(["user_pack", "user_art", "user_both"])("prevents %s from managing payments, exports, and Whatnot", async id => {
+    vi.stubEnv("GRIM_SHIPPING_STAFF_USER_IDS", "user_pack,user_both");
+    vi.stubEnv("GRIM_CUSTOMS_STAFF_USER_IDS", "user_art,user_both");
+    state.user = { id, email: "staff@example.invalid" };
+    const order = "11111111-1111-4111-8111-111111111111";
+    const note = "reviewed by staff";
+    for (const action of ["replace_renewal", "renotice", "release", "reconsider"])
+      expect((await admin(request({ action, invoice: "in_fixture", note }))).status).toBe(403);
+    expect((await admin(request({ action: "resolve", id: order, note }))).status).toBe(403);
+    expect((await runWorker(request())).status).toBe(403);
+    expect((await editions(request())).status).toBe(403);
+    expect((await interestExport()).status).toBe(403);
+    expect((await reports(new Request("http://localhost:3000/admin/whatnot/export?kind=ledger"))).status).toBe(403);
+    expect((await costs(new Request("http://localhost:3000/admin/whatnot/costs/data"))).status).toBe(403);
+    const packer = id !== "user_art";
+    expect((await admin(request({ action: "lock", id: order }))).status).toBe(packer ? 200 : 403);
+    expect((await shipping(request({ action: "unknown" }))).status).toBe(packer ? 400 : 403);
+    expect((await packing(new Request("http://localhost:3000/api/grimmunity/packing?edition=" + order))).status)
+      .toBe(packer ? 200 : 403);
+    if (packer) expect(state.csv).toHaveBeenCalledWith(id, order, false);
+    else expect(state.csv).not.toHaveBeenCalled();
+  });
   it("requires WorkOS on checkout, portal, all staff writes and exports", async () => {
     for (const handler of [
       checkout,

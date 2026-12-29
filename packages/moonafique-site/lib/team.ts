@@ -36,48 +36,43 @@ export const teamProfiles: Partial<Record<TeamSlug, { role: string; bio: string[
     bio: [
       "Jess loves all things creative and is always looking for ways to include the things she loves with the people she loves. That is how her journey with 3D printing started.",
       "She bought her husband (Reuben) an old used printer and learning to use it together she fell in love and of course, had to share the passion with her children and her siblings and her parents, you get the picture.",
-      "Everything she creates has a story and comes to life in her mind.  A few tears have been shed as some of her creations have found new homes. Starting at craft fairs Jess became the voice of Moonafique, she loves talking to people and always goes above and beyond to find the perfect piece for you. Jess doesn’t just 3D print, growing up she loved art and drew little doodles on everything she could. Jess wanted to find a way to bring her to passions together creating her own community and inspiring others to create in their own way.",
-    ],
-  },
-  reuben: {
-    role: "Operations & design",
-    bio: [
-      "Reuben keeps the Moonafique world turning behind the scenes. He handles operations, shipping, and custom order processing, helping each idea make its way from our studio to your collection.",
-      "He’s a maker, too, creating 3D designs and ACEO art. A little planning, a little problem-solving, and plenty of imagination go into keeping the creative chaos moving.",
+      "Everything she creates has a story and comes to life in her mind.  A few tears have been shed as some of her creations have found new homes. Starting at craft fairs Jess became the voice of Moonafique, she loves talking to people and always goes above and beyond to find the perfect piece for you. Jess doesn't just 3D print, growing up she loved art and drew little doodles on everything she could. Jess wanted to find a way to bring her to passions together creating her own community and inspiring others to create in their own way.",
     ],
   },
   megan: {
     role: "Creative partner & artist",
     bio: [
-      "Megan, also known as \"My Mom\" is a creator of ACEOs and loves to create combos of 3D creatures and art, bringing pieces to life. There’s a whole lot of Megan magic in this little world.",
+      "Megan, also known as \"My Mom\" is a creator of ACEOs and loves to create combos of 3D creatures and art, bringing pieces to life. There's a whole lot of Megan magic in this little world.",
+      "Megan has a real gift for creating pretty much everything. Megan has written plays, designed so many costumes for theatre productions, and really can piece together magic from seemingly ordinary materials.",
+      "She also is in everyone's corner, always ready to lend a hand or offer encouragement and genuinely wants to see everyone succeed!",
+      "Megan ensures your collection arrives safely, beautifully packaged and on time."
     ],
   },
   keyara: {
     role: "Designer & painter · Grimm World orchestrator",
     bio: [
-      "Keyara brings an artist’s eye to everything we dream up at Moonafique. A designer and painter of Grimms and ACEOs, she has a gift for seeing how the colors, characters, and little details can come together.",
+      "Keyara brings an artist's eye to the things we dream up at Moonafique. A designer and painter of Grimms and ACEOs, she has a gift for seeing how the colors, characters, and little details can come together.",
       "She orchestrates our Grimm Worlds, turning a collection of tiny pieces into a place with a story to tell. She also photographs our Print Wars pieces alongside Jess, giving those imaginative creations their moment in the spotlight.",
     ],
   },
   eliza: {
     role: "Grimm & ACEO artist · Photography & social media",
     bio: [
-      "Eliza gives our little characters plenty of personality, from hand-painted Grimms and ACEOs to the digital paint designs she creates for Grimms before they’re printed. There’s imagination in every stage, from screen to paintbrush.",
-      "She’s behind most of our product photography and handles much of our social media posting, helping the latest pieces find their way from the studio to your feed.",
+      "Eliza gives our characters plenty of personality, from hand-painted Grimms and ACEOs to the digital paint designs she creates for Grimms before they're printed. There's imagination in every stage, from screen to paintbrush.",
+      "She's behind most of our product photography and handles social media posting, helping the latest pieces find their way from the studio to your feed.",
+      "Eliza also has incredible attention to detail and ensures all your packages are safe and beautiful!"
     ],
   },
   ethan: {
     role: "Charcoal ACEO artist",
     bio: [
-      "Ethan works a little magic in charcoal. His artistic vision is behind much of Moonafique’s charcoal ACEO art, bringing light, shadow, and texture to art small enough to hold in your hand.",
-      "These little works invite a closer look. There’s a whole lot of imagination tucked into those shades of gray.",
+      "Ethan works magic in charcoal. His artistic vision is behind most of Moonafique's charcoal ACEO art, and it's so fun to watch Ethan sculpt Charcoal like clay."
     ],
   },
   sophia: {
     role: "ACEO artist · Event support & creative inspiration",
     bio: [
-      "Sophia is Moonafique’s supportive arm, bringing encouragement, imagination, and a helping hand to every event. She helps us bring people together and is a source of creative inspiration for the team. There’s a little Sophia spark in the ideas we dream up together.",
-      "She creates ACEOs of her own, giving small pieces of art plenty of personality. Sophia also helps keep us up to date on the content we share, bringing a fresh perspective to what we put out into the world. From our events to your feed, she helps keep the Moonafique magic moving.",
+      "Sophia does a little bit of everything at Moonafique. She creates ACEOs full of personality, supports our events with her creativity and energy, and is there to make sure things like Grimmfest run smoothly.",
     ],
   },
   alex: {

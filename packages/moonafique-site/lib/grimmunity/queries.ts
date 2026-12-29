@@ -1,3 +1,4 @@
+import { boiseMonth } from "./calendar";
 import { rollingEnrollment, signupEdition } from "./rolling-enrollment";
 import type { ClubId, Tier, TierAvailability } from "./tiers";
 import { tierAvailability } from "./capacity";
@@ -155,6 +156,44 @@ export async function accountView(owner: string): Promise<AccountView> {
     ).rows,
   };
 }
+export type PackingOrder = Pick<OrderView, "id" | "state" | "ship_by" | "locked_at" |
+  "address_snapshot" | "address" | "address_cutoff" | "tracking_number" | "shipping_label" |
+  "preferences" | "title"> & {
+    tier_snapshot: Pick<Tier, "name" | "perks" | "keeper_extras">;
+  };
+
+type PackingEdition = Pick<Edition, "id" | "month" | "title">;
+
+// Project only packing fields. Never load membership billing records or
+// serialize invoice identifiers, contact lists or payment totals for shipping.
+export async function shippingView(month?: string) {
+  const db = database(), mode = grimMode();
+  const editions = (await db.query<PackingEdition>(
+    "SELECT id,month,title FROM grim.editions WHERE program_id=$1 ORDER BY month DESC", [mode],
+  )).rows;
+  const current = boiseMonth(new Date());
+  const edition = editions.find(e => e.month === month) ?? editions.find(e => e.month === current)
+    ?? editions.filter(e => e.month > current).at(-1) ?? editions[0];
+  const orders = edition ? (await db.query<PackingOrder>(
+    `SELECT f.id,f.state,f.ship_by,f.locked_at,f.address_snapshot,f.tracking_number,
+       COALESCE(f.address_snapshot,m.address) AS address,e.address_cutoff,i.preferences,
+       COALESCE(design.title,e.title) AS title,to_jsonb(s) AS shipping_label,
+       jsonb_build_object('name',i.tier_snapshot->>'name','perks',i.tier_snapshot->'perks',
+         'keeper_extras',i.tier_snapshot->'keeper_extras') AS tier_snapshot
+     FROM grim.fulfillments f JOIN grim.editions e ON e.id=f.edition_id
+     JOIN grim.entitlements i ON i.invoice_id=f.invoice_id
+     JOIN grim.memberships m ON m.id=f.membership_id
+     LEFT JOIN grim.shipping_labels s ON s.fulfillment_id=f.id
+     LEFT JOIN grim.editions design ON design.program_id=e.program_id AND design.month=i.tier_snapshot->>'keeper_release'
+     WHERE e.program_id=$1 AND e.id=$2 AND i.financial_state='paid' AND i.review_reason IS NULL
+       AND f.state IN ('paid','ready','shipped')
+       AND NOT EXISTS (SELECT 1 FROM grim.exceptions x WHERE x.membership_id=m.id AND x.resolved_at IS NULL
+         AND (x.invoice_id IS NULL OR x.invoice_id=f.invoice_id))
+     ORDER BY f.state,f.ship_by,f.id`, [mode, edition.id],
+  )).rows : [];
+  return { editions, edition, orders };
+}
+
 export async function adminView(month?: string) {
   const db = database(),
     mode = grimMode();

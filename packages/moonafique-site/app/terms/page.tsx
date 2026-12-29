@@ -1,3 +1,8 @@
+export const metadata = {
+  title: "Terms of Service | Moonafique",
+  description: "Read Moonafique’s terms for using our website, creating an account, placing orders, and making payments.",
+};
+
 export default function TermsOfServicePage() {
   return (
     <div className="mx-auto max-w-screen-xl px-4 py-16">
