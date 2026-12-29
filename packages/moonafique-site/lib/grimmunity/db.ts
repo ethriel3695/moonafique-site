@@ -3,13 +3,28 @@ import type { Mode, Program } from "./model";
 import { ClubError } from "./model";
 
 export type DB = Pick<PoolClient, "query">;
-let pool: Pool | undefined;
-export function database(): Pool {
+export function databaseUrl(): URL {
   // Deliberately never fall back to the storefront's legacy remote database URL.
   const connectionString = process.env.GRIM_DATABASE_URL;
-  if (!connectionString) throw new ClubError("storage_unavailable", 503);
+  const url = connectionString && URL.parse(connectionString);
+  if (!url) throw new ClubError("storage_unavailable", 503);
+
+  // Preserve pg 8's certificate and hostname checks when pg 9 changes these aliases.
+  const params = url.searchParams;
+  const mode = params.get("sslmode");
+  if (
+    params.get("uselibpqcompat") !== "true" &&
+    (mode === "prefer" || mode === "require" || mode === "verify-ca")
+  ) {
+    params.set("sslmode", "verify-full");
+  }
+  return url;
+}
+
+let pool: Pool | undefined;
+export function database(): Pool {
   pool ??= new Pool({
-    connectionString,
+    connectionString: databaseUrl().toString(),
     max: 5,
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 10000,

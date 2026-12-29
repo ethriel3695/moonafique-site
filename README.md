@@ -58,7 +58,7 @@ The storefront source now lives in `packages/moonafique-site`, including:
 
 ## Notes
 
-- The app package currently declares `node >=25.9.0` in `packages/moonafique-site/package.json`.
+- Use `nvm use` at the workspace root to match the storefront's Node.js 26.x runtime on Vercel and in CI.
 - In this environment, package-level linting works for targeted files, but some broader lint commands still surface pre-existing Node and formatter/tooling issues unrelated to the monorepo move.
 
 ## Brand first release: local review

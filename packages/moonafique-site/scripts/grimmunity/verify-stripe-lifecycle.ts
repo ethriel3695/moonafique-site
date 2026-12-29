@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { one } from "../../lib/grimmunity/db";
+import { databaseUrl, one } from "../../lib/grimmunity/db";
 import { migrate } from "../../lib/grimmunity/migrations";
 import { seedSandbox } from "../../lib/grimmunity/fixtures";
 import { saveEdition } from "../../lib/grimmunity/editions";
@@ -20,7 +20,7 @@ export async function verifyStripeLifecycle() {
   assert.equal((await stripe.accounts.retrieve("acct_1UU6YpDXCSFYFpTT")).id, "acct_1UU6YpDXCSFYFpTT");
   assert.equal((await stripe.balance.retrieve()).livemode, false);
   const name = `grim_verify_${randomUUID().replaceAll("-", "")}`;
-  const url = new URL(process.env.GRIM_DATABASE_URL!);
+  const url = databaseUrl();
   url.hostname = url.hostname.replace("-pooler.", ".");
   const control = new Pool({ connectionString: url.toString(), max: 1 });
   let pool: Pool | undefined;

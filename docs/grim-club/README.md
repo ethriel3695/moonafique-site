@@ -51,7 +51,7 @@ The database contains configuration, editions, WorkOS-to-Stripe membership mappi
 
 ## Local setup and migrations
 
-Commands below run from the repository root. Use Node 22.12+ or the tested Node 25.9.0 and pnpm 10.33.2. The default local Node 20.16 cannot load the existing Vite configuration reliably.
+Run these commands from the repository root with Node.js 26.x (`nvm use`) and the pnpm version pinned in `package.json`.
 
 1. Create an empty local database for sandbox use.
 2. Set the server-only settings listed in `packages/moonafique-site/.env.example` through your environment or secret manager.
