@@ -4,7 +4,6 @@ import {
   meganCustomArtPhotos,
   meganJessDuckPhotos,
   meganJessZebraPhotos,
-  reubenAceoPhotos,
   alexDinosaurPhotos,
   keyaraAceoPhotos,
   rubyAceoPhotos,
@@ -19,7 +18,6 @@ import type { CreationPhoto } from "./creations-showcase";
 
 export const teamMembers = [
   { slug: "jess", name: "Jess" },
-  { slug: "reuben", name: "Reuben" },
   { slug: "megan", name: "Megan" },
   { slug: "keyara", name: "Keyara" },
   { slug: "eliza", name: "Eliza" },
@@ -153,14 +151,6 @@ export const teamProjects: TeamProject[] = [
     description: "A sleepy dragon, a shared lantern, and a pair of mushroom companions. Megan’s custom pieces turn small moments into gentle little stories, full of color and woodland whimsy.",
     creators: [{ slug: "megan", role: "Artwork" }],
     photos: meganCustomArtPhotos,
-  },
-  {
-    slug: "reuben-aceo-art",
-    title: "Reuben’s ACEO art",
-    occasion: "Miniature art, big personality",
-    description: "A leafy little companion with a flower reaching for the sky. Reuben pairs bright yellow, fresh greens, and playful purple blooms in a cheerful ACEO full of garden-day charm.",
-    creators: [{ slug: "reuben", role: "Artwork" }],
-    photos: reubenAceoPhotos,
   },
   {
     slug: "alex-dinosaur-photography",

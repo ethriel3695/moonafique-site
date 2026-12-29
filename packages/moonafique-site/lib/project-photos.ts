@@ -55,10 +55,6 @@ export const alexDinosaurPhotos: CreationPhoto[] = [
   { src: "/showcase/alex-dinosaur-blue-sky.jpg", alt: "Alex’s low-angle photograph of a rust-red and dark green dinosaur figure against a clear blue sky, with softly blurred grass and trees behind it.", width: 2000, height: 1500, label: "A prehistoric perspective" },
 ];
 
-export const reubenAceoPhotos: CreationPhoto[] = [
-  { src: "/showcase/reuben-aceo-leafy-companion.jpg", alt: "Reuben’s ACEO of a cream-colored creature with red eyes, a leafy green head, and a tall flower stem, surrounded by small flowers against a bright yellow sky.", width: 1500, height: 2000, label: "A leafy little companion" },
-];
-
 export const meganPetCommissionPhotos: CreationPhoto[] = [
   { src: "/showcase/megan-pet-commission-pink-bow.jpg", alt: "Megan’s commissioned portrait of a smiling tan and white dog with upright ears and a pink bow with a daisy.", width: 1500, height: 2000, label: "A smile and a pink bow" },
   { src: "/showcase/megan-pet-commission-curly-dog.jpg", alt: "Megan’s commissioned portrait of a curly-coated white and caramel dog with warm brown eyes against a blue background.", width: 1500, height: 2000, label: "Curls and kind eyes" },
